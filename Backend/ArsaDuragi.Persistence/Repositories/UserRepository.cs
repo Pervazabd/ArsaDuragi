@@ -34,6 +34,33 @@ public class UserRepository : IUserRepository
 
     public Task<IList<string>> GetRolesAsync(User user) => _userManager.GetRolesAsync(user);
 
+    public async Task SetRolesAsync(User user, IEnumerable<string> roles)
+    {
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var result = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not update roles: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+
+        result = await _userManager.AddToRolesAsync(user, roles);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not update roles: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+    }
+
+    public async Task<IdentityOperationResult> UpdateAsync(User user)
+    {
+        var result = await _userManager.UpdateAsync(user);
+        return new IdentityOperationResult(result.Succeeded, result.Errors.Select(e => e.Description).ToList());
+    }
+
+    public async Task<IdentityOperationResult> ChangePasswordAsync(
+        User user, string currentPassword, string newPassword)
+    {
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        return new IdentityOperationResult(
+            result.Succeeded,
+            result.Errors.Select(e => e.Description).ToList());
+    }
+
     public async Task<CredentialCheckResult> CheckCredentialsAsync(User user, string password)
     {
         if (await _userManager.IsLockedOutAsync(user)) return CredentialCheckResult.LockedOut;

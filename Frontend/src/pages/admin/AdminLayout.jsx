@@ -9,7 +9,7 @@ export default function AdminLayout() {
     );
 
     if (!session || !isAdmin) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/login" replace state={{ from: "/admin" }} />;
     }
 
     return (

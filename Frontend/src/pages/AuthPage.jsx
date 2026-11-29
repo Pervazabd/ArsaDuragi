@@ -27,10 +27,14 @@ const fieldClassName =
 
 function AuthPage({ mode }) {
     const isRegister = mode === "register";
-    const [passwordVisible, setPasswordVisible] = useState(false);
-    const [message, setMessage] = useState("");
     const navigate = useNavigate();
     const location = useLocation();
+    const [passwordVisible, setPasswordVisible] = useState(false);
+    const [message, setMessage] = useState(
+        location.state?.passwordChanged
+            ? "Şifrəniz uğurla dəyişdirildi. Yeni şifrənizlə daxil olun."
+            : "",
+    );
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [email, setEmail] = useState("");
@@ -122,8 +126,9 @@ function AuthPage({ mode }) {
                 return;
             }
 
+            let session = null;
             if (isRegister) {
-                await register({
+                session = await register({
                     fullName: formData.get("name"),
                     email: address,
                     phoneNumber: formData.get("phone") || null,
@@ -132,16 +137,21 @@ function AuthPage({ mode }) {
                     verificationToken: formData.get("token").trim(),
                 });
             } else {
-                await login({ email: address, password });
+                session = await login({ email: address, password });
             }
 
             const returnPath = location.state?.from;
+            const isAdmin = session?.roles?.some(
+                (role) => String(role).toLowerCase() === "admin",
+            );
             navigate(
                 typeof returnPath === "string" &&
                     returnPath.startsWith("/") &&
                     !returnPath.startsWith("//")
                     ? returnPath
-                    : "/",
+                    : isAdmin
+                        ? "/admin"
+                        : "/",
             );
         } catch (error) {
             setMessage(error.message || "Əməliyyat zamanı xəta baş verdi.");

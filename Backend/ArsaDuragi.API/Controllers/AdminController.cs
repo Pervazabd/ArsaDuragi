@@ -57,4 +57,8 @@ public class AdminController : ApiControllerBase
         await _users.UnlockUserAsync(id, ct);
         return NoContent();
     }
+
+    [HttpPut("users/{id}")]
+    public async Task<IActionResult> UpdateUser(string id, [FromBody] UpdateUserDto dto, CancellationToken ct)
+        => Success(await _users.UpdateUserAsync(id, dto, ct), "User updated successfully");
 }

@@ -204,6 +204,24 @@ export async function login(credentials) {
   return saveSession(data);
 }
 
+export function getMyProfile() {
+  return apiRequest("/users/me");
+}
+
+export function updateMyProfile(profile) {
+  return apiRequest("/users/me", {
+    method: "PUT",
+    body: profile,
+  });
+}
+
+export function changeMyPassword(passwords) {
+  return apiRequest("/users/me/password", {
+    method: "PUT",
+    body: passwords,
+  });
+}
+
 export async function register(userData) {
   const data = await apiRequest("/auth/register", {
     method: "POST",

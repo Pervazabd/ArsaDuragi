@@ -33,6 +33,57 @@ public sealed class UserService : IUserService
         return await ToDtoAsync(user);
     }
 
+    public async Task<UserDto> UpdateProfileAsync(UpdateProfileDto dto, CancellationToken ct = default)
+    {
+        var id = OwnershipGuard.RequireUserId(_current);
+        var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
+
+        var fullName = dto.FullName.Trim();
+        var email = dto.Email.Trim();
+        if (fullName.Length < 2)
+            throw new BadRequestException("Full name must contain at least 2 characters.");
+        if (email.Length == 0)
+            throw new BadRequestException("Email is required.");
+
+        var existing = await _users.FindByEmailAsync(email, ct);
+        if (existing is not null && existing.Id != user.Id)
+            throw new BadRequestException("Email is already used by another account.");
+
+        user.FullName = fullName;
+        user.Email = email;
+        user.UserName = email;
+        user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
+
+        var update = await _users.UpdateAsync(user);
+        if (!update.Succeeded)
+            throw new BadRequestException("Profile update failed.", update.Errors);
+
+        await _uow.SaveChangesAsync(ct);
+        return await ToDtoAsync(user);
+    }
+
+    public async Task ChangePasswordAsync(ChangePasswordDto dto, CancellationToken ct = default)
+    {
+        var id = OwnershipGuard.RequireUserId(_current);
+        var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
+
+        if (string.IsNullOrWhiteSpace(dto.CurrentPassword))
+            throw new BadRequestException("Current password is required.");
+        if (string.IsNullOrWhiteSpace(dto.NewPassword))
+            throw new BadRequestException("New password is required.");
+        if (dto.NewPassword != dto.ConfirmPassword)
+            throw new BadRequestException("New passwords do not match.");
+        if (dto.CurrentPassword == dto.NewPassword)
+            throw new BadRequestException("New password must be different from the current password.");
+
+        var result = await _users.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+        if (!result.Succeeded)
+            throw new BadRequestException("Password change failed.", result.Errors);
+
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
+        await _uow.SaveChangesAsync(ct);
+    }
+
     public async Task<PagedResult<UserDto>> GetUsersAsync(UserListFilterDto filter, CancellationToken ct = default)
     {
         OwnershipGuard.EnsureAdmin(_current);
@@ -63,6 +114,46 @@ public sealed class UserService : IUserService
         OwnershipGuard.EnsureAdmin(_current);
         var user = await _users.FindByIdAsync(userId, ct) ?? throw new NotFoundException("User not found.");
         await _users.SetLockedAsync(user, false);
+    }
+
+    public async Task<UserDto> UpdateUserAsync(string userId, UpdateUserDto dto, CancellationToken ct = default)
+    {
+        OwnershipGuard.EnsureAdmin(_current);
+        var user = await _users.FindByIdAsync(userId, ct) ?? throw new NotFoundException("User not found.");
+
+        var fullName = dto.FullName.Trim();
+        var email = dto.Email.Trim();
+        if (fullName.Length < 2)
+            throw new BadRequestException("Full name must contain at least 2 characters.");
+        if (email.Length == 0)
+            throw new BadRequestException("Email is required.");
+        if (dto.Role != Roles.Admin && dto.Role != Roles.User)
+            throw new BadRequestException("Role must be Admin or User.");
+
+        if (string.Equals(userId, _current.UserId, StringComparison.Ordinal) && dto.Role != Roles.Admin)
+            throw new BadRequestException("You cannot remove your own Admin role.");
+
+        var existing = await _users.FindByEmailAsync(email, ct);
+        if (existing is not null && existing.Id != userId)
+            throw new BadRequestException("Email is already used by another account.");
+
+        user.FullName = fullName;
+        user.Email = email;
+        user.UserName = email;
+        user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
+
+        var update = await _users.UpdateAsync(user);
+        if (!update.Succeeded)
+            throw new BadRequestException("User update failed.", update.Errors);
+
+        await _users.SetRolesAsync(user, dto.Role == Roles.Admin
+            ? new[] { Roles.User, Roles.Admin }
+            : new[] { Roles.User });
+        await _uow.SaveChangesAsync(ct);
+
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
+        await _uow.SaveChangesAsync(ct);
+        return await ToDtoAsync(user);
     }
 
     private async Task<UserDto> ToDtoAsync(Domain.Entities.User user)

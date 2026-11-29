@@ -15,6 +15,7 @@ import AdminHome from "../pages/admin/admin.jsx";
 import AdminListings from "../pages/admin/AdminListings.jsx";
 import AdminUsers from "../pages/admin/AdminUsers.jsx";
 import AdminLocations from "../pages/admin/AdminLocations.jsx";
+import ProfilePage from "../pages/ProfilePage.jsx";
 
 function HomePage() {
     return (
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
             { path: "properties/:id", element: <PropertyDetailsPage /> },
             { path: "contact", element: <Contact /> },
             { path: "favorites", element: <FavoritesPage /> },
+            { path: "profile", element: <ProfilePage /> },
             { path: "products", element: <Navigate to="/properties" replace /> },
             { path: "products/:id", element: <Navigate to="/properties" replace /> },
             { path: "*", element: <NotFoundPage /> },

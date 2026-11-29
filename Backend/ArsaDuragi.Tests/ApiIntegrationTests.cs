@@ -21,7 +21,7 @@ using Xunit;
 namespace ArsaDuragi.Tests;
 
 /// <summary>Boots the real API in memory (real controllers, JWT, middleware, validation) on an in-memory database.</summary>
-public class ApiFactory : WebApplicationFactory<Program>
+ public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminEmail = "admin@arsaduragi.test";
     public const string AdminPassword = "Admin#Test123";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Lock, Unlock, ShieldCheck, UserRound, RefreshCw } from "lucide-react";
+import { Search, Lock, Unlock, ShieldCheck, UserRound, RefreshCw, Pencil } from "lucide-react";
 import { apiRequest } from "../../services/api";
 
 export default function AdminUsers() {
@@ -7,6 +7,8 @@ export default function AdminUsers() {
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [editing, setEditing] = useState(null);
+    const [saving, setSaving] = useState(false);
 
     const load = async () => {
         setLoading(true);
@@ -32,6 +34,39 @@ export default function AdminUsers() {
             await load();
         } catch (err) {
             setError(err.message);
+        }
+    };
+
+    const openEditor = (user) => {
+        setEditing({
+            id: user.id,
+            fullName: user.fullName || "",
+            email: user.email || "",
+            phoneNumber: user.phoneNumber || "",
+            role: user.roles?.includes("Admin") ? "Admin" : "User",
+        });
+    };
+
+    const saveUser = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        setError("");
+        try {
+            await apiRequest(`/admin/users/${encodeURIComponent(editing.id)}`, {
+                method: "PUT",
+                body: {
+                    fullName: editing.fullName,
+                    email: editing.email,
+                    phoneNumber: editing.phoneNumber || null,
+                    role: editing.role,
+                },
+            });
+            setEditing(null);
+            await load();
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -78,11 +113,14 @@ export default function AdminUsers() {
                                     </td>
                                     <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${user.isLockedOut ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{user.isLockedOut ? "Engellenmiş" : "Aktif"}</span></td>
                                     <td className="px-5 py-4 text-right">
-                                        {user.isLockedOut ? (
-                                            <button type="button" onClick={() => setLocked(user, false)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><Unlock size={15} /> Engel Kaldır</button>
-                                        ) : (
-                                            <button type="button" onClick={() => setLocked(user, true)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"><Lock size={15} /> Engelle</button>
-                                        )}
+                                        <div className="flex justify-end gap-2">
+                                            <button type="button" onClick={() => openEditor(user)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} /> Düzenle</button>
+                                            {user.isLockedOut ? (
+                                                <button type="button" onClick={() => setLocked(user, false)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><Unlock size={15} /> Engel Kaldır</button>
+                                            ) : (
+                                                <button type="button" onClick={() => setLocked(user, true)} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"><Lock size={15} /> Engelle</button>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -91,6 +129,35 @@ export default function AdminUsers() {
                     {loading && <p className="py-14 text-center text-sm text-slate-500">Yükleniyor...</p>}
                     {!loading && !users.length && <p className="py-14 text-center text-sm text-slate-500">Kullanıcı bulunamadı.</p>}
                 </div>
+
+                {editing && (
+                    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true">
+                        <form onSubmit={saveUser} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                            <h2 className="text-xl font-bold">Kullanıcıyı Düzenle</h2>
+                            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                                <label className="text-sm font-semibold sm:col-span-2">Ad Soyad
+                                    <input required value={editing.fullName} onChange={(event) => setEditing({ ...editing, fullName: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#dde0d5] px-3 font-normal outline-none" />
+                                </label>
+                                <label className="text-sm font-semibold sm:col-span-2">E-posta
+                                    <input required type="email" value={editing.email} onChange={(event) => setEditing({ ...editing, email: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#dde0d5] px-3 font-normal outline-none" />
+                                </label>
+                                <label className="text-sm font-semibold">Telefon
+                                    <input value={editing.phoneNumber} onChange={(event) => setEditing({ ...editing, phoneNumber: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#dde0d5] px-3 font-normal outline-none" />
+                                </label>
+                                <label className="text-sm font-semibold">Rol
+                                    <select value={editing.role} onChange={(event) => setEditing({ ...editing, role: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#dde0d5] px-3 font-normal outline-none">
+                                        <option value="User">User</option>
+                                        <option value="Admin">Admin</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div className="mt-6 flex justify-end gap-3">
+                                <button type="button" onClick={() => setEditing(null)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">İptal</button>
+                                <button type="submit" disabled={saving} className="rounded-xl bg-[#252920] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Kaydediliyor..." : "Kaydet"}</button>
+                            </div>
+                        </form>
+                    </div>
+                )}
             </div>
         </div>
     );
