@@ -21,18 +21,20 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import logo from "../assets/arsa-duragi-logo.png";
+import { useI18n } from "../i18n/I18nContext.jsx";
 
 const fieldClassName =
     "h-12 w-full rounded-xl border border-[#e8e5df] bg-[#fbfaf8] pl-11 pr-4 text-sm text-[#292725] outline-none transition placeholder:text-[#aaa59d] focus:border-[#b99561] focus:ring-4 focus:ring-[#b99561]/10";
 
 function AuthPage({ mode }) {
+    const { t } = useI18n();
     const isRegister = mode === "register";
     const navigate = useNavigate();
     const location = useLocation();
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [message, setMessage] = useState(
         location.state?.passwordChanged
-            ? "Şifrəniz uğurla dəyişdirildi. Yeni şifrənizlə daxil olun."
+            ? "passwordChangedNotice"
             : "",
     );
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -425,7 +427,7 @@ function AuthPage({ mode }) {
                                     aria-live="polite"
                                     className="rounded-xl bg-[#f8f3eb] px-4 py-3 text-xs leading-5 text-[#775d3c]"
                                 >
-                                    {message}
+                                    {t(message)}
                                 </p>
                             )}
 

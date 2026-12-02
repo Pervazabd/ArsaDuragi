@@ -8,6 +8,7 @@ import AuthPage from "../pages/AuthPage.jsx";
 import PropertiesPage from "../pages/PropertiesPage.jsx";
 import PropertyDetailsPage from "../pages/PropertyDetailsPage.jsx";
 import Contact from "../pages/Contact.jsx";
+import AboutPage from "../pages/AboutPage.jsx";
 import FavoritesPage from "../pages/FavoritesPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
 import AdminLayout from "../pages/admin/AdminLayout.jsx";
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
             { path: "properties", element: <PropertiesPage /> },
             { path: "properties/:id", element: <PropertyDetailsPage /> },
             { path: "contact", element: <Contact /> },
+            { path: "about", element: <AboutPage /> },
             { path: "favorites", element: <FavoritesPage /> },
             { path: "profile", element: <ProfilePage /> },
             { path: "products", element: <Navigate to="/properties" replace /> },

@@ -21,19 +21,12 @@ import {
 
 } from "lucide-react";
 import { useI18n } from "../i18n/I18nContext.jsx";
+import { siteInfo } from "../data/siteInfo.js";
 
 const CONFIG = {
-
-    whatsapp: "905308163456",
-
-    phone: "+90 530 816 34 56",
-
-    email: "info@arsaduragi.com",
-
-    address: "Bilecik, Türkiye",
-
-    workingHours: "Pzt - Cmt / 09:00 - 18:00",
-
+    ...siteInfo,
+    email: "arsadurag1@gmail.com",
+    workingHours: "Pzt - Cmt / 09:00 - 00:00",
 };
 
 const whatsappUrl = (message) =>
@@ -432,6 +425,26 @@ const CARD_DURATION = 0.62;
 const CARD_GAP = 0.12;
 const CARD_START = 0.65;
 
+function InstagramLogo({ size = 24 }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <defs>
+                <radialGradient id="contactInstagramGradient" cx="0.2" cy="1" r="1.2">
+                    <stop offset="0%" stopColor="#FFDC80" />
+                    <stop offset="25%" stopColor="#FCAF45" />
+                    <stop offset="50%" stopColor="#F77737" />
+                    <stop offset="70%" stopColor="#E1306C" />
+                    <stop offset="100%" stopColor="#833AB4" />
+                </radialGradient>
+            </defs>
+            <rect width="24" height="24" rx="6" fill="url(#contactInstagramGradient)" />
+            <rect x="4.5" y="4.5" width="15" height="15" rx="4.5" stroke="white" strokeWidth="1.8" />
+            <circle cx="12" cy="12" r="3.6" stroke="white" strokeWidth="1.8" />
+            <circle cx="16.7" cy="7.3" r="1.05" fill="white" />
+        </svg>
+    );
+}
+
 function ContactItem({ icon: Icon, label, value, href, order, reduceMotion }) {
     return (
         <motion.a
@@ -449,7 +462,7 @@ function ContactItem({ icon: Icon, label, value, href, order, reduceMotion }) {
             className="group flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.035] p-4 transition-colors hover:border-[#C5A475]/40 hover:bg-white/[0.065]"
         >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#C5A475]/10 text-[#C9A879]">
-                <Icon size={20} strokeWidth={1.7} />
+                <Icon size={Icon === InstagramLogo ? 26 : 20} strokeWidth={1.7} />
             </div>
             <div className="min-w-0 flex-1">
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-white/40">{label}</p>
@@ -463,7 +476,7 @@ function ContactItem({ icon: Icon, label, value, href, order, reduceMotion }) {
 export default function Contact() {
     const { t } = useI18n();
     const reduceMotion = useReducedMotion();
-    const lastCardEnd = CARD_START + 5 * (CARD_DURATION + CARD_GAP);
+    const lastCardEnd = CARD_START + 6 * (CARD_DURATION + CARD_GAP);
     return (
         <main className="min-h-screen overflow-x-hidden bg-[#191D1A] font-sans text-white">
             <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
@@ -491,15 +504,23 @@ export default function Contact() {
                             {t("contactInfo")}
                         </motion.h2>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                            <ContactItem order={0} reduceMotion={reduceMotion} icon={Phone}                             label={t("phone").toUpperCase()} value={CONFIG.phone} href={`tel:${CONFIG.phone.replace(/[^\d+]/g, "")}`} />
+                            <ContactItem order={0} reduceMotion={reduceMotion} icon={Phone} label={t("phone").toUpperCase()} value={CONFIG.phone} href={`tel:${CONFIG.phone.replace(/[^\d+]/g, "")}`} />
                             <ContactItem order={1} reduceMotion={reduceMotion} icon={MessageCircle} label="WHATSAPP" value="WhatsApp'tan yazın" href={whatsappUrl("Merhaba, bilgi almak istiyorum.")} />
-                            <ContactItem order={2} reduceMotion={reduceMotion} icon={Mail}                             label={t("email").toUpperCase()} value={CONFIG.email} href={`mailto:${CONFIG.email}`} />
-                            <ContactItem order={3} reduceMotion={reduceMotion} icon={MapPin}                             label={t("location").toUpperCase()} value={CONFIG.address} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONFIG.address)}`} />
+                            <ContactItem order={2} reduceMotion={reduceMotion} icon={Mail} label={t("email").toUpperCase()} value={CONFIG.email} href={`mailto:${CONFIG.email}`} />
+                            <ContactItem
+                                order={3}
+                                reduceMotion={reduceMotion}
+                                icon={InstagramLogo}
+                                label="INSTAGRAM"
+                                value="@arsaduragii"
+                                href="https://www.instagram.com/arsaduragii/"
+                            />
+                            <ContactItem order={4} reduceMotion={reduceMotion} icon={MapPin} label={t("location").toUpperCase()} value={CONFIG.address} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONFIG.address)}`} />
                         </div>
                         <motion.div
                             initial={reduceMotion ? false : { opacity: 0, x: -130 }}
                             animate={{ opacity: 1, x: 0 }}
-                            transition={{ duration: reduceMotion ? 0 : CARD_DURATION, delay: reduceMotion ? 0 : CARD_START + 4 * (CARD_DURATION + CARD_GAP), ease: slideEase }}
+                            transition={{ duration: reduceMotion ? 0 : CARD_DURATION, delay: reduceMotion ? 0 : CARD_START + 5 * (CARD_DURATION + CARD_GAP), ease: slideEase }}
                             className="mt-5 flex items-center gap-3 rounded-xl border border-white/10 px-4 py-4"
                         >
                             <Clock3 size={19} className="text-[#C5A475]" />

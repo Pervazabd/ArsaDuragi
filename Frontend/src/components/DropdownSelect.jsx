@@ -100,7 +100,7 @@ function DropdownSelect({
 
     return (
         <div
-            className={`relative ${compact ? "w-full sm:w-[245px]" : "w-full"} ${className}`}
+            className={`relative ${compact ? "w-full sm:w-[245px]" : navbar ? "" : "w-full"} ${className}`}
             ref={rootRef}
         >
             <button

@@ -11,6 +11,7 @@ import { Link, useParams } from "react-router-dom";
 import { formatPrice } from "../data/properties.js";
 import { apiRequest } from "../services/api.js";
 import Reveal from "../components/Reveal.jsx";
+import { siteInfo } from "../data/siteInfo.js";
 
 function PropertyDetailsPage() {
     const { id } = useParams();
@@ -208,7 +209,7 @@ function PropertyDetailsPage() {
 
                     <a
                         className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-coal px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-coal-dark"
-                        href="tel:+994501234567"
+                        href={`tel:${siteInfo.phoneLink}`}
                     >
                         Torpaq haqqında məlumat al
                     </a>

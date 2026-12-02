@@ -26,6 +26,7 @@ import {
     ShieldCheck,
     Menu,
     X,
+    Info,
 } from "lucide-react";
 
 function Navbar() {
@@ -74,6 +75,11 @@ function Navbar() {
             label: t("contact"),
             href: "/contact",
             icon: Phone,
+        },
+        {
+            label: t("aboutNav"),
+            href: "/about",
+            icon: Info,
         },
     ];
 
