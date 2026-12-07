@@ -172,6 +172,20 @@ async function sendRequest(path, options, token) {
   });
 }
 
+// Refresh a little before the real expiry, so a request never leaves with a token that dies on the way.
+const EXPIRY_MARGIN_MS = 30_000;
+
+/** True when the JWT's "exp" claim is in the past or about to be. Unreadable tokens count as still valid. */
+export function tokenExpiresSoon(token, now = Date.now()) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === "number" && exp * 1000 - now < EXPIRY_MARGIN_MS;
+  } catch {
+    return false;
+  }
+}
+
 export async function apiRequest(path, options = {}) {
   const {
     auth = true,
@@ -179,13 +193,19 @@ export async function apiRequest(path, options = {}) {
     ...fetchOptions
   } = options;
 
-  const initialSession = getSession();
-  const originalToken = auth ? initialSession?.accessToken : null;
-
-  let response = await sendRequest(path, fetchOptions, originalToken);
-
   const isRefreshEndpoint = path.includes("/auth/refresh");
   const isLogoutEndpoint = path.includes("/auth/logout");
+
+  const initialSession = getSession();
+  let originalToken = auth ? initialSession?.accessToken : null;
+
+  // An expired access token would only earn a 401 (a red error in the console) before being refreshed:
+  // refresh first instead. Parallel requests share the one refresh (refreshPromise).
+  if (originalToken && retry && !isRefreshEndpoint && !isLogoutEndpoint && tokenExpiresSoon(originalToken)) {
+    originalToken = await refreshAccessToken();
+  }
+
+  let response = await sendRequest(path, fetchOptions, originalToken);
 
   if (
     response.status === 401 &&
@@ -283,6 +303,24 @@ export function requestRegistrationVerification(email) {
     method: "POST",
     auth: false,
     body: { email },
+  });
+}
+
+/** Step 2 of registration: checks the code without using it up. */
+export function verifyRegistrationCode(email, code) {
+  return apiRequest("/auth/register/verify-code", {
+    method: "POST",
+    auth: false,
+    body: { email, code },
+  });
+}
+
+/** Step 2 of the password reset: checks the code without using it up. */
+export function verifyPasswordResetCode(email, code) {
+  return apiRequest("/auth/reset-password/verify-code", {
+    method: "POST",
+    auth: false,
+    body: { email, code },
   });
 }
 

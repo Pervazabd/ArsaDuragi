@@ -1,4 +1,4 @@
-﻿using ArsaDuragi.Application.Common;
+using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.Auth;
 using FluentValidation;
 
@@ -42,5 +42,14 @@ public sealed class EmailRequestValidator : AbstractValidator<EmailRequestDto>
             .NotEmpty()
             .EmailAddress()
             .MaximumLength(256);
+    }
+}
+
+public sealed class VerifyCodeValidator : AbstractValidator<VerifyCodeDto>
+{
+    public VerifyCodeValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Code).NotEmpty().Matches(@"\A[0-9]{6}\z").WithMessage("The code must contain exactly six digits.");
     }
 }

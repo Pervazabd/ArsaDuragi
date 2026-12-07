@@ -46,8 +46,8 @@ public sealed class AuthService : IAuthService
 
         await _email.SendAsync(
             email,
-            "ArsaDuragi — şifrəni sıfırla",
-            $"<p>Şifrənizi sıfırlamaq üçün bu 6 rəqəmli kodu 30 dəqiqə ərzində daxil edin.</p><p>{code}</p>",
+            "ArsaDuragi şifrə sıfırlama kodu",
+            EmailContent.Code("ArsaDuragi hesabınızın şifrəsini sıfırlamaq üçün sorğu aldıq.", code),
             ct);
     }
 
@@ -89,9 +89,24 @@ public sealed class AuthService : IAuthService
 
         await _email.SendAsync(
             email,
-            "ArsaDuragi — Gmail təsdiq kodu",
-            $"<p>Qeydiyyatı tamamlamaq üçün bu 6 rəqəmli kodu 30 dəqiqə ərzində daxil edin.</p><p>{code}</p>",
+            "ArsaDuragi qeydiyyat təsdiq kodu",
+            EmailContent.Code("ArsaDuragi-də qeydiyyatı tamamlamaq üçün e-poçt ünvanınızı təsdiqləyin.", code),
             ct);
+    }
+
+    public async Task VerifyRegistrationCodeAsync(VerifyCodeDto dto, CancellationToken ct = default)
+    {
+        var email = NormalizeGmail(dto.Email);
+        if (!await _codes.VerifyAsync(VerificationPurpose.Registration, email, dto.Code.Trim(), ct))
+            throw new BadRequestException("Invalid or expired Gmail verification code.");
+    }
+
+    public async Task VerifyPasswordResetCodeAsync(VerifyCodeDto dto, CancellationToken ct = default)
+    {
+        const string invalid = "Invalid or expired password reset code.";
+        var user = await _users.FindByEmailAsync(dto.Email.Trim(), ct) ?? throw new BadRequestException(invalid);
+        if (!await _codes.VerifyAsync(VerificationPurpose.PasswordReset, user.Id, dto.Code.Trim(), ct))
+            throw new BadRequestException(invalid);
     }
 
     public async Task<AuthResponseDto> RegisterAsync(

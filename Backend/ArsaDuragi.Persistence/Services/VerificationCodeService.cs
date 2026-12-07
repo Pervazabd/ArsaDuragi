@@ -81,7 +81,7 @@ public sealed class VerificationCodeService : IVerificationCodeService
     private async Task RemoveStaleRowsAsync(DateTime now, CancellationToken ct)
     {
         var cutoff = now.AddDays(-1);
-        var stale = await _db.EmailVerificationCodes.Where(c => c.ExpiresAt < cutoff).Take(50).ToListAsync(ct);
+        var stale = await _db.EmailVerificationCodes.Where(c => c.ExpiresAt < cutoff).OrderBy(c => c.Id).Take(50).ToListAsync(ct);
         _db.EmailVerificationCodes.RemoveRange(stale);
     }
 

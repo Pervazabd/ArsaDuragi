@@ -1,0 +1,84 @@
+# Render Blueprint for the ArsaDuragi API (Dashboard > New > Blueprint > this repository).
+# Values marked "sync: false" are secrets: Render asks for them when the Blueprint is created - they never
+# live in the repository. "generateValue: true" lets Render create a strong random value.
+services:
+  - type: web
+    name: arsaduragi-api
+    runtime: docker
+    plan: starter            # always on (the free plan sleeps and cannot send e-mail over SMTP)
+    region: frankfurt
+    dockerContext: ./Backend
+    dockerfilePath: ./Backend/Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+      # Database: Neon PostgreSQL. Migrations run automatically at start-up.
+      - key: Database__Provider
+        value: Postgres
+      - key: Database__AutoMigrate
+        value: "true"
+      - key: ConnectionStrings__DefaultConnection
+        sync: false            # Neon connection string (postgresql://...)
+
+      # Sign-in tokens
+      - key: Jwt__Secret
+        generateValue: true
+
+      # Behind Render's load balancer and the Cloudflare proxy function
+      - key: ForwardedHeaders__Enabled
+        value: "true"
+      - key: ForwardedHeaders__TrustAllProxies
+        value: "true"
+      - key: ForwardedHeaders__ProxySecret
+        generateValue: true    # copy this value to Cloudflare Pages as PROXY_SECRET
+
+      # The website (Cloudflare Pages address, e.g. https://arsaduragi.pages.dev)
+      - key: Site__PublicUrl
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        sync: false
+
+      # Listing photos: Cloudflare R2
+      - key: FileStorage__Provider
+        value: S3
+      - key: FileStorage__S3__ServiceUrl
+        sync: false            # https://<account-id>.r2.cloudflarestorage.com
+      - key: FileStorage__S3__BucketName
+        value: arsaduragi-photos
+      - key: FileStorage__S3__AccessKeyId
+        sync: false
+      - key: FileStorage__S3__SecretAccessKey
+        sync: false
+      - key: FileStorage__S3__PublicBaseUrl
+        sync: false            # https://pub-xxxx.r2.dev
+
+      # E-mail (Gmail SMTP with an App Password)
+      - key: Email__Enabled
+        value: "true"
+      - key: Email__Host
+        value: smtp.gmail.com
+      - key: Email__Port
+        value: "587"
+      - key: Email__EnableSsl
+        value: "true"
+      - key: Email__FromName
+        value: ArsaDuragi
+      - key: Email__Username
+        sync: false
+      - key: Email__FromAddress
+        sync: false
+      - key: Email__Password
+        sync: false
+
+      # First administrator account (created on the first start)
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Seed__DemoListings
+        value: "false"

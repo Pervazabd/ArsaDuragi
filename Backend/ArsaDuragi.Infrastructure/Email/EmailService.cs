@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Mail;
-using System.Text.RegularExpressions;
 using ArsaDuragi.Application.Interfaces.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -45,12 +44,7 @@ public sealed class EmailService : IEmailService
 
         try
         {
-            using var message = new MailMessage(new MailAddress(_options.FromAddress, _options.FromName), new MailAddress(to))
-            {
-                Subject = subject,
-                Body = htmlBody,
-                IsBodyHtml = true
-            };
+            using var message = EmailMessageBuilder.Build(_options, to, subject, htmlBody);
 
             using var client = new SmtpClient(_options.Host, _options.Port)
             {
@@ -69,6 +63,5 @@ public sealed class EmailService : IEmailService
         }
     }
 
-    private static string ToPlainText(string html)
-        => WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", " ")).Trim();
+    private static string ToPlainText(string html) => EmailMessageBuilder.ToPlainText(html);
 }

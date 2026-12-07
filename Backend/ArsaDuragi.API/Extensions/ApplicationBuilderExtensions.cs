@@ -42,6 +42,7 @@ public static class ApplicationBuilderExtensions
         // Before anything that looks at the client IP or scheme (rate limiting, HTTPS redirection).
         if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
             app.UseForwardedHeaders();
+        app.UseMiddleware<TrustedProxyClientIpMiddleware>();
 
         // Catches exceptions thrown by everything below it.
         app.UseMiddleware<ExceptionMiddleware>();
@@ -67,6 +68,10 @@ public static class ApplicationBuilderExtensions
             app.UseSwagger();
             app.UseSwaggerUI();
         }
+
+        // For the hosting platform's health check. Deliberately does not touch the database, so a free
+        // serverless database (Neon) can still go to sleep between visits.
+        app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
 
         app.MapControllers();
         return app;

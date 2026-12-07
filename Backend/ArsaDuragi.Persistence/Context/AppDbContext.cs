@@ -14,6 +14,9 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole, string>, IUnit
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    /// <summary>For provider-specific subclasses (PostgresAppDbContext), which keep their own migrations.</summary>
+    protected AppDbContext(DbContextOptions options) : base(options) { }
+
     public DbSet<PropertyAd> PropertyAds => Set<PropertyAd>();
     public DbSet<PropertyImage> PropertyImages => Set<PropertyImage>();
     public DbSet<Favorite> Favorites => Set<Favorite>();

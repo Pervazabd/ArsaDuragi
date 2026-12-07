@@ -33,3 +33,43 @@ describe("session storage", () => {
         expect(store.size).toBe(0);
     });
 });
+
+describe("expired access tokens", () => {
+    const jwt = (exp) => `x.${btoa(JSON.stringify({ exp })).replace(/=+$/, "")}.y`;
+
+    beforeEach(() => store.clear());
+
+    it("detects an expired or soon expiring token", async () => {
+        const { tokenExpiresSoon } = await import("../services/api.js");
+        const now = Date.now();
+        expect(tokenExpiresSoon(jwt(Math.floor(now / 1000) - 10), now)).toBe(true);
+        expect(tokenExpiresSoon(jwt(Math.floor(now / 1000) + 10), now)).toBe(true);
+        expect(tokenExpiresSoon(jwt(Math.floor(now / 1000) + 600), now)).toBe(false);
+        expect(tokenExpiresSoon("not-a-jwt", now)).toBe(false);
+    });
+
+    it("refreshes before the request, so no request leaves with the expired token", async () => {
+        const { apiRequest } = await import("../services/api.js");
+        const expired = jwt(Math.floor(Date.now() / 1000) - 60);
+        const fresh = jwt(Math.floor(Date.now() / 1000) + 900);
+        saveSession({ userId: "u1", fullName: "Ada", email: "ada@gmail.com", roles: ["User"], accessToken: expired });
+
+        const calls = [];
+        globalThis.fetch = async (url, init) => {
+            calls.push({ url, auth: new Headers(init.headers).get("Authorization") });
+            const data = url.endsWith("/auth/refresh")
+                ? { userId: "u1", fullName: "Ada", email: "ada@gmail.com", roles: ["User"], accessToken: fresh }
+                : [1, 2];
+            return new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { "Content-Type": "application/json" } });
+        };
+
+        // two parallel calls, like React StrictMode in development
+        const [first, second] = await Promise.all([apiRequest("/favorites/ids"), apiRequest("/favorites/ids")]);
+
+        expect(first).toEqual([1, 2]);
+        expect(second).toEqual([1, 2]);
+        expect(calls.filter((call) => call.url.endsWith("/auth/refresh"))).toHaveLength(1);
+        expect(calls.filter((call) => call.auth === `Bearer ${expired}`)).toHaveLength(0);
+        expect(getSession().accessToken).toBe(fresh);
+    });
+});

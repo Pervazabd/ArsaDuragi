@@ -72,6 +72,22 @@ public class AuthController : ApiControllerBase
         return NoContent();
     }
 
+    /// <summary>Checks the registration code only (204 or 400); the code stays valid for /register.</summary>
+    [HttpPost("register/verify-code")]
+    public async Task<IActionResult> VerifyRegistrationCode([FromBody] VerifyCodeDto dto, CancellationToken ct)
+    {
+        await _auth.VerifyRegistrationCodeAsync(dto, ct);
+        return NoContent();
+    }
+
+    /// <summary>Checks the password reset code only (204 or 400); the code stays valid for /reset-password.</summary>
+    [HttpPost("reset-password/verify-code")]
+    public async Task<IActionResult> VerifyPasswordResetCode([FromBody] VerifyCodeDto dto, CancellationToken ct)
+    {
+        await _auth.VerifyPasswordResetCodeAsync(dto, ct);
+        return NoContent();
+    }
+
     [HttpPost("register/request-verification")]
     public async Task<IActionResult> RequestRegistrationVerification(
         [FromBody] EmailRequestDto dto, CancellationToken ct)

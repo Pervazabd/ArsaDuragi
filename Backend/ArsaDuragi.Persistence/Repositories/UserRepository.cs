@@ -93,9 +93,9 @@ public class UserRepository : IUserRepository
         var query = _userManager.Users.AsNoTracking().Where(u => u.Email == null || !u.Email.EndsWith(deletedSuffix));
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
-            var pattern = $"%{s}%";
-            query = query.Where(u => EF.Functions.Like(u.FullName, pattern) || (u.Email != null && EF.Functions.Like(u.Email, pattern)));
+            var pattern = LikePattern.Contains(search);
+            query = query.Where(u => EF.Functions.Like(u.FullName.ToLower(), pattern, LikePattern.Escape) ||
+                                     (u.Email != null && EF.Functions.Like(u.Email.ToLower(), pattern, LikePattern.Escape)));
         }
 
         var total = await query.CountAsync(ct);

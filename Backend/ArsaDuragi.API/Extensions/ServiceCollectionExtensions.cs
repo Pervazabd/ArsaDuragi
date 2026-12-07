@@ -127,6 +127,14 @@ public static class ServiceCollectionExtensions
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // On platforms such as Render the API is reachable only through the platform's load balancer,
+            // whose addresses are not published: trust it, so HTTPS (Secure cookies) and the caller's IP are seen.
+            if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
+            {
+                options.KnownNetworks.Clear();
+                options.KnownProxies.Clear();
+            }
             foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
             {
                 if (IPAddress.TryParse(proxy, out var address)) options.KnownProxies.Add(address);

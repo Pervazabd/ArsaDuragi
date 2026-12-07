@@ -100,8 +100,8 @@ public sealed class UserService : IUserService
         if (code is null)
             throw new BadRequestException("A code was sent less than a minute ago. Please wait before asking again.");
 
-        await _email.SendAsync(newEmail, "ArsaDuragi — e-poçt dəyişikliyi kodu",
-            $"<p>E-poçt ünvanınızı dəyişmək üçün bu 6 rəqəmli kodu 30 dəqiqə ərzində daxil edin.</p><p>{code}</p>", ct);
+        await _email.SendAsync(newEmail, "ArsaDuragi e-poçt dəyişikliyi kodu",
+            EmailContent.Code("ArsaDuragi hesabınızın e-poçt ünvanını bu ünvana dəyişmək üçün sorğu aldıq.", code), ct);
     }
 
     public async Task<UserDto> ConfirmEmailChangeAsync(EmailChangeConfirmDto dto, CancellationToken ct = default)
@@ -131,8 +131,9 @@ public sealed class UserService : IUserService
 
         // Tell the old address, so an unexpected change is noticed.
         if (!string.IsNullOrWhiteSpace(oldEmail))
-            await _email.SendAsync(oldEmail, "ArsaDuragi — e-poçt ünvanı dəyişdirildi",
-                "<p>Hesabınızın e-poçt ünvanı dəyişdirildi. Bunu siz etməmisinizsə, dərhal bizimlə əlaqə saxlayın.</p>", ct);
+            await _email.SendAsync(oldEmail, "ArsaDuragi hesabınızın e-poçt ünvanı dəyişdirildi",
+                EmailContent.Notice("ArsaDuragi hesabınızın e-poçt ünvanı dəyişdirildi.",
+                    "Bunu siz etməmisinizsə, dərhal bizimlə əlaqə saxlayın."), ct);
 
         return await ToDtoAsync(user);
     }

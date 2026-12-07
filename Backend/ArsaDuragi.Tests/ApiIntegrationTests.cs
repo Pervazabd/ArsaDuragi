@@ -89,9 +89,9 @@ internal sealed class TestEmailService : IEmailService
         Assert.True(_messages.TryRemove(email, out var body),
             $"No test email was sent to {email}.");
 
-        var html = body!;
-        var start = html.LastIndexOf("<p>", StringComparison.Ordinal) + 3;
-        return WebUtility.HtmlDecode(html[start..^4]);
+        // The code is the 6-digit number standing alone in the mail (the old-address notice has none).
+        var match = System.Text.RegularExpressions.Regex.Match(body!, @">(\d{6})<");
+        return match.Success ? match.Groups[1].Value : WebUtility.HtmlDecode(body!);
     }
 }
 
@@ -247,6 +247,44 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
 
         var wrongAddress = await client.PostAsJsonAsync("/api/auth/register", dto);
         Assert.Equal(HttpStatusCode.BadRequest, wrongAddress.StatusCode);
+    }
+
+    [Fact]
+    public async Task Registration_code_can_be_checked_first_and_still_used_to_register()
+    {
+        var email = $"steps{Guid.NewGuid():N}@gmail.com";
+        var code = await _factory.RequestVerificationAsync(email);
+        using var client = Anonymous();
+
+        var wrong = await client.PostAsJsonAsync("/api/auth/register/verify-code",
+            new VerifyCodeDto { Email = email, Code = code == "000000" ? "000001" : "000000" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+
+        var right = await client.PostAsJsonAsync("/api/auth/register/verify-code", new VerifyCodeDto { Email = email, Code = code });
+        Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
+
+        // the checked code is still valid for the actual registration
+        await RegisterAsync(email, code);
+    }
+
+    [Fact]
+    public async Task Password_reset_code_can_be_checked_before_the_new_password()
+    {
+        var auth = await RegisterAsync();
+        using var client = Anonymous();
+        await client.PostAsJsonAsync("/api/auth/forgot-password", new EmailRequestDto { Email = auth.Email });
+        var code = _factory.Services.GetRequiredService<TestEmailService>().TakeToken(auth.Email);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/reset-password/verify-code",
+            new VerifyCodeDto { Email = "nobody@gmail.com", Code = code })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/reset-password/verify-code",
+            new VerifyCodeDto { Email = auth.Email, Code = code })).StatusCode);
+
+        var reset = await client.PostAsJsonAsync("/api/auth/reset-password", new ResetPasswordDto
+        {
+            Email = auth.Email, Token = code, NewPassword = "NewPassw0rd", ConfirmPassword = "NewPassw0rd"
+        });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
     }
 
     [Fact]
@@ -792,6 +830,13 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.Matches("<loc>https?://", xml);
         Assert.Contains($"/properties/{active.Slug}</loc>", xml);
         Assert.DoesNotContain(archived.Slug, xml);
+    }
+
+    [Fact]
+    public async Task Health_endpoint_answers_without_authentication()
+    {
+        var response = await Anonymous().GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

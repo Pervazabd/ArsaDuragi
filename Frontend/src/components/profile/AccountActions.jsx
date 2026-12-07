@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MailCheck, Trash2 } from "lucide-react";
 import { confirmEmailChange, deleteMyAccount, requestEmailChange } from "../../services/api.js";
 import { format } from "../../i18n/listingTranslations.js";
+import SpamHint from "../SpamHint.jsx";
 
 const RESEND_SECONDS = 60;
 const GMAIL = /^[^@\s]+@gmail\.com$/i;
@@ -108,6 +109,7 @@ function EmailChangeCard({ t, onChanged }) {
                 {sentTo && (
                     <>
                         <p className="text-xs text-[#5d6b62]">{format(t("codeSentTo"), { email: sentTo })}</p>
+                        <SpamHint />
                         <label className="block text-sm font-semibold text-[#34453d]">
                             {t("codeLabel")}
                             <div className="mt-2 flex flex-col gap-2 sm:flex-row">

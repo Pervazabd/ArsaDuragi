@@ -19,7 +19,16 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
 
         services.AddSingleton<IJwtService, JwtService>();
-        services.AddSingleton<IFileStorageService, LocalFileStorageService>(); // local disk only, by design
+        // FileStorage:Provider = Local (default, wwwroot/uploads) or S3 (Cloudflare R2 in production).
+        if (string.Equals(configuration["FileStorage:Provider"], "S3", StringComparison.OrdinalIgnoreCase))
+        {
+            services.Configure<S3StorageOptions>(configuration.GetSection(S3StorageOptions.SectionName));
+            services.AddSingleton<IFileStorageService, S3FileStorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        }
         services.AddSingleton<IEmailService, EmailService>();
 
         services.AddDataProtection();

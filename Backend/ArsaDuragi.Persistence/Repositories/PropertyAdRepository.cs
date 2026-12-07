@@ -33,13 +33,13 @@ public class PropertyAdRepository : IPropertyAdRepository
 
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
-            var pattern = $"%{EscapeLike(f.Search.Trim())}%";
+            var pattern = LikePattern.Contains(f.Search);
             query = query.Where(p =>
-                EF.Functions.Like(p.Title, pattern) ||
-                EF.Functions.Like(p.Address, pattern) ||
-                EF.Functions.Like(p.Description, pattern) ||
-                EF.Functions.Like(p.District.Name, pattern) ||
-                EF.Functions.Like(p.City.Name, pattern));
+                EF.Functions.Like(p.Title.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.Address.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.Description.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.District.Name.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.City.Name.ToLower(), pattern, LikePattern.Escape));
         }
 
         if (f.DistrictId.HasValue) { var v = f.DistrictId.Value; query = query.Where(p => p.DistrictId == v); }
@@ -119,8 +119,4 @@ public class PropertyAdRepository : IPropertyAdRepository
 
         return track ? query : query.AsNoTracking();
     }
-
-    /// <summary>Escapes characters that have a special meaning inside SQL LIKE patterns.</summary>
-    private static string EscapeLike(string value)
-        => value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }
