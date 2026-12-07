@@ -27,6 +27,12 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.Configure<ModerationOptions>(configuration.GetSection(ModerationOptions.SectionName));
+        services.Configure<ArsaDuragi.Application.Services.ContactOptions>(options =>
+        {
+            configuration.GetSection(ArsaDuragi.Application.Services.ContactOptions.SectionName).Bind(options);
+            // By default the admin account's address gets a copy of every contact message.
+            if (string.IsNullOrWhiteSpace(options.NotifyEmail)) options.NotifyEmail = configuration["Seed:AdminEmail"];
+        });
 
         AddControllers(services);
         AddJwtAuthentication(services, configuration);
@@ -106,7 +112,8 @@ public static class ServiceCollectionExtensions
             : new[] { "http://localhost:5173" }; // default Vite dev server
 
         services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
-            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+            // AllowCredentials: the browser must send the HttpOnly refresh-token cookie to /api/auth/refresh.
+            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
     }
 
     /// <summary>
@@ -123,6 +130,14 @@ public static class ServiceCollectionExtensions
             foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
             {
                 if (IPAddress.TryParse(proxy, out var address)) options.KnownProxies.Add(address);
+            }
+
+            // e.g. "172.16.0.0/12" for a proxy container on a Docker network
+            foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
+            {
+                var parts = network.Split('/');
+                if (parts.Length == 2 && IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var length))
+                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, length));
             }
         });
     }

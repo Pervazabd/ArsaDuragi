@@ -4,7 +4,7 @@ import { ArrowUpRight, Heart, RefreshCw } from "lucide-react";
 import PropertyCard from "../components/PropertyCard.jsx";
 import { useFavorites } from "../context/useFavorites.js";
 import { getMyFavorites } from "../services/api.js";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 const gridClass = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6";
 

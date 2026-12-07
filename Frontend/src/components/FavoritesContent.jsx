@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import PropertyCard from "./PropertyCard.jsx";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 function FavoritesContent({ favorites, isLoading, error }) {
     const { t } = useI18n();

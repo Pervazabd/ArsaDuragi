@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IDistrictRepository, DistrictRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IVerificationCodeService, VerificationCodeService>();
+        services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
 
         services.AddScoped<DataSeeder>();
         return services;

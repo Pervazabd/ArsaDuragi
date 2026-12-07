@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
     login,
@@ -21,7 +21,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import logo from "../assets/arsa-duragi-logo.png";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
+import { format } from "../i18n/listingTranslations.js";
+
+const RESEND_SECONDS = 60;
 
 const fieldClassName =
     "h-12 w-full rounded-xl border border-[#e8e5df] bg-[#fbfaf8] pl-11 pr-4 text-sm text-[#292725] outline-none transition placeholder:text-[#aaa59d] focus:border-[#b99561] focus:ring-4 focus:ring-[#b99561]/10";
@@ -38,6 +41,14 @@ function AuthPage({ mode }) {
             : "",
     );
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [resendSeconds, setResendSeconds] = useState(0);
+
+    // "Send the code again" is blocked for a minute, like on the server.
+    useEffect(() => {
+        if (resendSeconds <= 0) return undefined;
+        const timer = window.setTimeout(() => setResendSeconds((value) => value - 1), 1000);
+        return () => window.clearTimeout(timer);
+    }, [resendSeconds]);
 
     const [email, setEmail] = useState("");
     const [verificationEmail, setVerificationEmail] = useState("");
@@ -54,12 +65,12 @@ function AuthPage({ mode }) {
         isResetConfirmation || (!isReset && (!isRegister || canRegister));
 
     const submitLabel = isResetConfirmation
-        ? "Şifrəni yenilə"
+        ? t("authSubmitReset")
         : isReset || (isRegister && !canRegister)
-          ? "Kod göndər"
+          ? t("authSubmitSendCode")
           : isRegister
-            ? "Hesab yarat"
-            : "Daxil ol";
+            ? t("authSubmitRegister")
+            : t("authSubmitLogin");
 
     function showResetStep(step, feedback = "") {
         setResetStep(step);
@@ -84,7 +95,7 @@ function AuthPage({ mode }) {
         const confirmPassword = formData.get("confirmPassword");
 
         if (isRegister && !/^[^@\s]+@gmail\.com$/i.test(address)) {
-            setMessage("Qeydiyyat üçün @gmail.com ünvanı daxil edin.");
+            setMessage("authGmailRequired");
             return;
         }
 
@@ -92,7 +103,7 @@ function AuthPage({ mode }) {
             ((isRegister && !sendVerification) || isResetConfirmation) &&
             password !== confirmPassword
         ) {
-            setMessage("Şifrələr uyğun gəlmir.");
+            setMessage("authPasswordMismatch");
             return;
         }
 
@@ -104,7 +115,8 @@ function AuthPage({ mode }) {
                 const normalizedEmail = address.toLowerCase();
                 await requestRegistrationVerification(normalizedEmail);
                 setVerificationEmail(normalizedEmail);
-                setMessage("Gmail-ə gələn 6 rəqəmli kodu daxil edin. Yeni kodu bir dəqiqədən sonra istəyə bilərsiniz.");
+                setMessage("authCodeSent");
+                setResendSeconds(RESEND_SECONDS);
                 return;
             }
 
@@ -112,7 +124,7 @@ function AuthPage({ mode }) {
                 await requestPasswordReset(address);
                 showResetStep(
                     "confirm",
-                    "Bu ünvanla hesab varsa, 6 rəqəmli sıfırlama kodu göndəriləcək.",
+                    "authResetCodeSent",
                 );
                 return;
             }
@@ -124,7 +136,7 @@ function AuthPage({ mode }) {
                     newPassword: password,
                     confirmPassword,
                 });
-                showResetStep(null, "Şifrəniz yeniləndi. Yeni şifrənizlə daxil olun.");
+                showResetStep(null, "authPasswordUpdated");
                 return;
             }
 
@@ -156,7 +168,7 @@ function AuthPage({ mode }) {
                         : "/",
             );
         } catch (error) {
-            setMessage(error.message || "Əməliyyat zamanı xəta baş verdi.");
+            setMessage(error.message || "authGenericError");
         } finally {
             setIsSubmitting(false);
         }
@@ -167,7 +179,7 @@ function AuthPage({ mode }) {
             <div className="mx-auto flex max-w-[1120px] items-center justify-between">
                 <Link
                     to="/"
-                    aria-label="Arsa Durağı ana səhifə"
+                    aria-label={t("authHomeAria")}
                     className="inline-flex items-center"
                 >
                     <img
@@ -181,8 +193,8 @@ function AuthPage({ mode }) {
                     className="inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-[#6d6964] transition hover:bg-white hover:text-[#292725]"
                 >
                     <ArrowLeft size={16} />
-                    <span className="hidden sm:inline">Ana səhifəyə qayıt</span>
-                    <span className="sm:hidden">Ana səhifə</span>
+                    <span className="hidden sm:inline">{t("authBackHome")}</span>
+                    <span className="sm:hidden">{t("authBackHomeShort")}</span>
                 </Link>
             </div>
 
@@ -199,35 +211,34 @@ function AuthPage({ mode }) {
 
                     <div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[11px] font-medium text-white/85 backdrop-blur-md">
                         <MapPin size={14} className="text-[#d2b184]" />
-                        Arsa Durağı ilə doğru yerdəsiniz
+                        {t("authBadge")}
                     </div>
                     <h1 className="max-w-md font-display text-4xl leading-[1.05] font-medium sm:text-5xl">
                         {isRegister ? (
                             <>
-                                Gələcəyinizə
+                                {t("authHeroRegister1")}
                                 <br />
                                 <span className="italic text-[#d2b184]">
-                                    doğru yerdən
+                                    {t("authHeroRegister2")}
                                 </span>{" "}
-                                başlayın.
+                                {t("authHeroRegister3")}
                             </>
                         ) : (
                             <>
-                                Xəyallarınıza
+                                {t("authHeroLogin1")}
                                 <br />
                                 <span className="italic text-[#d2b184]">
-                                    geri qayıdın.
+                                    {t("authHeroLogin2")}
                                 </span>
                             </>
                         )}
                     </h1>
                     <p className="mt-4 max-w-sm text-sm leading-6 text-white/70">
-                        Seçdiyiniz əraziləri izləyin, sizə uyğun fürsətləri
-                        qaçırmayın.
+                        {t("authHeroText")}
                     </p>
                     <div className="mt-7 hidden items-center gap-2 text-xs text-white/65 lg:flex">
                         <ShieldCheck size={16} className="text-[#d2b184]" />
-                        Etibarlı seçim, rahat başlanğıc
+                        {t("authHeroFooter")}
                     </div>
                 </aside>
 
@@ -241,19 +252,19 @@ function AuthPage({ mode }) {
                         </p>
                         <h2 className="mt-3 font-display text-[38px] leading-tight font-medium text-[#292725] sm:text-[44px]">
                             {isReset
-                                ? "Şifrəni sıfırlayın"
+                                ? t("authResetTitle")
                                 : isRegister
-                                  ? "Hesab yaradın"
-                                  : "Xoş gəlmisiniz"}
+                                  ? t("authRegisterTitle")
+                                  : t("authLoginTitle")}
                         </h2>
                         <p className="mt-2 text-sm leading-6 text-[#77726b]">
                             {isReset
                                 ? isResetConfirmation
-                                  ? "E-poçtdakı 6 rəqəmli kodu və yeni şifrənizi daxil edin."
-                                  : "Hesabınızın e-poçt ünvanını daxil edin."
+                                  ? t("authResetConfirmText")
+                                  : t("authResetRequestText")
                                 : isRegister
-                                  ? "Elanları izləmək üçün məlumatlarınızı daxil edin."
-                                  : "Davam etmək üçün hesabınıza daxil olun."}
+                                  ? t("authRegisterText")
+                                  : t("authLoginText")}
                         </p>
 
                         <form
@@ -265,7 +276,7 @@ function AuthPage({ mode }) {
                             {isRegister && canRegister && (
                                 <label className="block">
                                     <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                        Ad və soyad
+                                        {t("authFullName")}
                                     </span>
                                     <span className="relative block">
                                         <UserRound
@@ -277,7 +288,7 @@ function AuthPage({ mode }) {
                                             type="text"
                                             name="name"
                                             autoComplete="name"
-                                            placeholder="Adınızı və soyadınızı yazın"
+                                            placeholder={t("authFullNamePlaceholder")}
                                             required
                                         />
                                     </span>
@@ -286,7 +297,7 @@ function AuthPage({ mode }) {
 
                             <label className="block">
                                 <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                    E-poçt ünvanı
+                                    {t("authEmail")}
                                 </span>
                                 <span className="relative block">
                                     <Mail
@@ -314,9 +325,9 @@ function AuthPage({ mode }) {
                             {isRegister && canRegister && (
                                 <label className="block">
                                     <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                        Telefon nömrəsi
+                                        {t("authPhone")}
                                         <span className="ml-1 font-normal text-[#9a958c]">
-                                            (istəyə bağlı)
+                                            {t("authOptional")}
                                         </span>
                                     </span>
                                     <span className="relative block">
@@ -338,7 +349,7 @@ function AuthPage({ mode }) {
                             {(canRegister || isResetConfirmation) && (
                                 <label className="block">
                                     <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                        {isRegister ? "Gmail təsdiq kodu" : "Şifrə sıfırlama kodu"}
+                                        {isRegister ? t("authGmailCode") : t("authResetCode")}
                                     </span>
                                     <input
                                         className={`${fieldClassName} pl-4`}
@@ -355,7 +366,7 @@ function AuthPage({ mode }) {
                             {showPassword && (
                                 <label className="block">
                                     <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                        {isResetConfirmation ? "Yeni şifrə" : "Şifrə"}
+                                        {isResetConfirmation ? t("authNewPassword") : t("authPassword")}
                                     </span>
                                     <span className="relative block">
                                         <LockKeyhole
@@ -371,14 +382,14 @@ function AuthPage({ mode }) {
                                                     ? "new-password"
                                                     : "current-password"
                                             }
-                                            placeholder="Ən azı 8 simvol"
+                                            placeholder={t("authPasswordPlaceholder")}
                                             minLength={8}
                                             required
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setPasswordVisible((visible) => !visible)}
-                                            aria-label={passwordVisible ? "Şifrəni gizlət" : "Şifrəni göstər"}
+                                            aria-label={passwordVisible ? t("authHidePassword") : t("authShowPassword")}
                                             className="absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-[#918b82] transition hover:bg-[#f0eee9] hover:text-[#494640]"
                                         >
                                             {passwordVisible ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -390,7 +401,7 @@ function AuthPage({ mode }) {
                             {(canRegister || isResetConfirmation) && (
                                 <label className="block">
                                     <span className="mb-2 block text-xs font-semibold text-[#494640]">
-                                        Şifrəni təsdiqləyin
+                                        {t("authConfirmPassword")}
                                     </span>
                                     <span className="relative block">
                                         <LockKeyhole
@@ -402,7 +413,7 @@ function AuthPage({ mode }) {
                                             type={passwordVisible ? "text" : "password"}
                                             name="confirmPassword"
                                             autoComplete="new-password"
-                                            placeholder="Şifrənizi yenidən yazın"
+                                            placeholder={t("authConfirmPasswordPlaceholder")}
                                             minLength={8}
                                             required
                                         />
@@ -417,7 +428,7 @@ function AuthPage({ mode }) {
                                     disabled={isSubmitting}
                                     onClick={() => showResetStep(isReset ? null : "request")}
                                 >
-                                    {isReset ? "Girişə qayıt" : "Şifrəni unutdum"}
+                                    {isReset ? t("authBackToLogin") : t("authForgotPassword")}
                                 </button>
                             )}
 
@@ -436,7 +447,7 @@ function AuthPage({ mode }) {
                                 disabled={isSubmitting}
                                 className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#292725] px-5 text-sm font-semibold text-white shadow-lg shadow-[#292725]/10 transition hover:bg-[#3b3834] focus:outline-none focus:ring-4 focus:ring-[#b99561]/20"
                             >
-                                {isSubmitting ? "Gözləyin..." : submitLabel}
+                                {isSubmitting ? t("authWait") : submitLabel}
                                 <ArrowRight
                                     size={17}
                                     className="transition-transform group-hover:translate-x-1"
@@ -448,28 +459,29 @@ function AuthPage({ mode }) {
                                     value="verify"
                                     formNoValidate
                                     className="text-sm font-semibold text-[#8b6a40] hover:underline"
-                                    disabled={isSubmitting}
+                                    disabled={isSubmitting || resendSeconds > 0}
                                 >
-                                    Kodu yenidən göndər
+                                    {resendSeconds > 0
+                                        ? format(t("authResendIn"), { seconds: resendSeconds })
+                                        : t("authResendCode")}
                                 </button>
                             )}
                         </form>
 
                         {!isReset && (
                             <p className="mt-6 text-center text-sm text-[#77726b]">
-                                {isRegister ? "Artıq hesabınız var?" : "Hesabınız yoxdur?"}{" "}
+                                {isRegister ? t("authHaveAccount") : t("authNoAccount")}{" "}
                                 <Link
                                     to={isRegister ? "/login" : "/register"}
                                     className="font-semibold text-[#8b6a40] underline-offset-4 transition hover:text-[#5f482d] hover:underline"
                                 >
-                                    {isRegister ? "Daxil olun" : "Qeydiyyatdan keçin"}
+                                    {isRegister ? t("authSignIn") : t("authSignUp")}
                                 </Link>
                             </p>
                         )}
 
                         <p className="mt-8 text-center text-[11px] leading-5 text-[#aaa59d]">
-                            Davam etməklə istifadə şərtlərimizi qəbul etmiş
-                            olursunuz.
+                            {t("authTerms")}
                         </p>
                     </div>
                 </div>

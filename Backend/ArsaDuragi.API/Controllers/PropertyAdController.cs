@@ -105,6 +105,11 @@ public class PropertyAdController : ApiControllerBase
     }
 
     [Authorize(Roles = Roles.Admin)]
+    [HttpPut("{id:int}/images/order")]
+    public async Task<IActionResult> ReorderImages(int id, [FromBody] ReorderImagesDto dto, CancellationToken ct)
+        => Success(await _images.ReorderImagesAsync(id, dto.ImageIds, ct), "Image order updated successfully");
+
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:int}/images/{imageId:int}/main")]
     public async Task<IActionResult> SetMainImage(int id, int imageId, CancellationToken ct)
         => Success(await _images.SetMainImageAsync(id, imageId, ct), "Main image updated successfully");

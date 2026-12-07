@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatPrice } from "../utils/format.js";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 import { propertyLabels } from "../i18n/listingTranslations.js";
 import FavoriteButton from "./FavoriteButton.jsx";
 

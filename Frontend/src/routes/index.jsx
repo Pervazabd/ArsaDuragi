@@ -15,6 +15,7 @@ import AdminHome from "../pages/admin/admin.jsx";
 import AdminListings from "../pages/admin/AdminListings.jsx";
 import AdminUsers from "../pages/admin/AdminUsers.jsx";
 import AdminLocations from "../pages/admin/AdminLocations.jsx";
+import AdminMessages from "../pages/admin/AdminMessages.jsx";
 import ProfilePage from "../pages/ProfilePage.jsx";
 
 const router = createBrowserRouter([
@@ -28,6 +29,7 @@ const router = createBrowserRouter([
             { path: "elanlar", element: <AdminListings /> },
             { path: "istifadeciler", element: <AdminUsers /> },
             { path: "yerler", element: <AdminLocations /> },
+            { path: "mesajlar", element: <AdminMessages /> },
         ],
     },
     {

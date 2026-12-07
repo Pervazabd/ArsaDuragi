@@ -89,7 +89,8 @@ public class UserRepository : IUserRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = _userManager.Users.AsNoTracking();
+        var deletedSuffix = "@" + DeletedUsers.EmailDomain;
+        var query = _userManager.Users.AsNoTracking().Where(u => u.Email == null || !u.Email.EndsWith(deletedSuffix));
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
@@ -103,6 +104,30 @@ public class UserRepository : IUserRepository
 
         return new PagedResult<User> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
     }
+    public async Task AnonymizeAsync(User user)
+    {
+        var placeholder = $"deleted-{user.Id}@{DeletedUsers.EmailDomain}";
+
+        var roles = await _userManager.GetRolesAsync(user);
+        if (roles.Count > 0) await _userManager.RemoveFromRolesAsync(user, roles);
+        if (await _userManager.HasPasswordAsync(user)) await _userManager.RemovePasswordAsync(user);
+
+        user.FullName = DeletedUsers.DisplayName;
+        user.Email = placeholder;
+        user.UserName = placeholder;
+        user.EmailConfirmed = false;
+        user.PhoneNumber = null;
+        user.PhoneNumberConfirmed = false;
+        user.LockoutEnabled = true;
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not delete the account: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+
+        await _userManager.UpdateSecurityStampAsync(user);
+    }
+
     public Task<string> GeneratePasswordResetTokenAsync(User user)
     => _userManager.GeneratePasswordResetTokenAsync(user);
 

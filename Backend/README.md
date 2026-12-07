@@ -97,7 +97,7 @@ SMTP söndürüləndə (`Email:Enabled=false`) məktub göndərilmir. **Developm
 
 ### Reverse proxy (nginx, IIS, load balancer)
 
-API proxy arxasında işləyirsə `ForwardedHeaders:Enabled=true` təyin edin. Bu zaman giriş limitləri (`RateLimiting:AuthPermitLimit`) proxy-nin deyil, real müştərinin IP ünvanına görə hesablanır. Proxy eyni serverdə deyilsə, onun IP ünvanını `ForwardedHeaders:KnownProxies` siyahısına əlavə edin. Etibarlı proxy olmayan mənbədən gələn `X-Forwarded-For` başlığı nəzərə alınmır.
+API proxy arxasında işləyirsə `ForwardedHeaders:Enabled=true` təyin edin. Bu zaman giriş limitləri (`RateLimiting:AuthPermitLimit`) proxy-nin deyil, real müştərinin IP ünvanına görə hesablanır. Proxy eyni serverdə deyilsə, onun IP ünvanını `ForwardedHeaders:KnownProxies` və ya şəbəkəsini `ForwardedHeaders:KnownNetworks` (məs. `172.16.0.0/12`) siyahısına əlavə edin. Etibarlı proxy olmayan mənbədən gələn `X-Forwarded-For` başlığı nəzərə alınmır.
 
 ## 5. Test
 
@@ -141,7 +141,7 @@ Kod API instansiyasının yaddaşında saxlanılır. API yenidən başladıqda y
 - Ləğv edilmiş refresh token yenidən göndərilərsə, həmin hesabın refresh tokenləri ləğv edilir.
 - `POST /api/auth/logout` göndərilən refresh tokeni ləğv edir.
 
-Refresh token DB-də **SHA-256 hash** şəklində saxlanılır. Beş uğursuz girişdən sonra hesab 15 dəqiqə bloklanır. `/api/auth/*` üçün standart limit IP başına dəqiqədə 10 sorğudur. Frontend sessiya məlumatını `localStorage`-da saxlayır.
+Refresh token DB-də **SHA-256 hash** şəklində saxlanılır. Beş uğursuz girişdən sonra hesab 15 dəqiqə bloklanır. `/api/auth/*` üçün standart limit IP başına dəqiqədə 10 sorğudur. Brauzer `X-Auth-Cookie: 1` başlığı göndərdikdə refresh token JSON-da qaytarılmır, `arsaDuragi.refresh` adlı HttpOnly, `SameSite=Strict` cookie-də saxlanılır (JavaScript onu oxuya bilməz). Frontend `localStorage`-da yalnız access token və istifadəçi məlumatını saxlayır.
 
 ## 7. Endpoint-lər
 
@@ -160,8 +160,13 @@ Aşağıdakı `202` və `204` auth cavablarının gövdəsi boşdur. Token sorğ
 | POST | `/api/auth/forgot-password` | açıq | `202` sorğu qəbul edildi |
 | POST | `/api/auth/reset-password` | açıq | `204` şifrə yeniləndi, `400` etibarsız sorğu |
 | POST | `/api/auth/login` | açıq | `401` səhv məlumat, `403` hesab bloklanıb |
-| POST | `/api/auth/refresh` · `/api/auth/logout` | açıq | Token rotasiyası · `204` |
+| POST | `/api/auth/refresh` · `/api/auth/logout` | açıq | Token rotasiyası · `204`. Refresh token gövdədə və ya HttpOnly cookie-də |
 | GET | `/api/users/me` | giriş | Profil və rollar |
+| PUT | `/api/users/me` · `/api/users/me/password` | giriş | Ad və telefon · şifrə. E-poçt burada dəyişdirilmir |
+| POST | `/api/users/me/email/request-change` · `/email/confirm` | giriş | Yeni Gmail ünvanına kod göndərilir, kodla təsdiqlənir |
+| DELETE | `/api/users/me` | giriş | `{ "password": "..." }`, hesab anonimləşdirilir (`204`) |
+| POST | `/api/contact` | açıq | Əlaqə forması, `202`. Mesaj DB-də saxlanılır, `Contact:NotifyEmail` ünvanına surəti göndərilir |
+| GET | `/sitemap.xml` | açıq | Axtarış sistemləri üçün; linklər `Site:PublicUrl` əsasında qurulur |
 | GET | `/api/users/me/properties?status=` | giriş | Öz elanlarım, `Pending` və `Rejected` daxil |
 | GET | `/api/properties` | açıq | Yalnız `Active` elanlar |
 | GET | `/api/properties/featured?take=6` | açıq | Seçilmiş elanlar |
@@ -174,6 +179,7 @@ Aşağıdakı `202` və `204` auth cavablarının gövdəsi boşdur. Token sorğ
 | PUT | `/api/properties/{id}/images/{imageId}` | sahib/admin | Şəkli əvəz edir, sahə adı `file` |
 | DELETE | `/api/properties/{id}/images/{imageId}` | sahib/admin | Şəkli silir |
 | PUT | `/api/properties/{id}/images/{imageId}/main` | sahib/admin | Əsas şəkli təyin edir |
+| PUT | `/api/properties/{id}/images/order` | sahib/admin | `{ "imageIds": [..] }`, bütün şəkillər yeni sırada |
 | GET | `/api/favorites` · `/api/favorites/ids` | giriş | Favoritlər |
 | POST/DELETE | `/api/favorites/{propertyId}` | giriş | `201`, təkrarda `409`, uğurlu silmədə `204` |
 | GET | `/api/cities` · `/api/districts?cityId=` | açıq | Şəhərlər və rayonlar |
@@ -183,6 +189,8 @@ Aşağıdakı `202` və `204` auth cavablarının gövdəsi boşdur. Token sorğ
 | PUT | `/api/admin/properties/{id}/featured` | Admin | `{ "isFeatured": true }` |
 | GET | `/api/admin/users` | Admin | İstifadəçi siyahısı |
 | PUT | `/api/admin/users/{id}/lock` · `/unlock` | Admin | Bloklama zamanı refresh tokenlər də ləğv edilir |
+| DELETE | `/api/admin/users/{id}` | Admin | İstifadəçini anonimləşdirir |
+| GET/PUT/DELETE | `/api/admin/contact-messages[...]` | Admin | Mesajlar, `unread-count`, `{id}/read?isRead=`, silmə |
 
 `GET /api/properties` aşağıdakı sorğu parametrlərini dəstəkləyir:
 

@@ -31,7 +31,8 @@ import {
     updateMyProfile,
     updateStoredProfile,
 } from "../services/api";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
+import AccountActions from "../components/profile/AccountActions.jsx";
 
 const EMPTY_PASSWORDS = {
     currentPassword: "",
@@ -1216,6 +1217,19 @@ export default function ProfilePage() {
                                         </div>
                                     </fieldset>
                                 </form>
+                            )}
+
+                            {!loading && !loadFailed && (
+                                <AccountActions
+                                    t={t}
+                                    onEmailChanged={(user) => {
+                                        const email = user?.email ?? "";
+                                        setProfile((current) => ({ ...current, email }));
+                                        setInitialProfile((current) => current && { ...current, email });
+                                        updateStoredProfile(user);
+                                    }}
+                                    onDeleted={() => navigate("/", { replace: true })}
+                                />
                             )}
                         </div>
 

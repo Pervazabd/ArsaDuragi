@@ -10,7 +10,7 @@ import {
 import DropdownSelect from "../components/DropdownSelect.jsx";
 import { getSession, logout as apiLogout } from "../services/api";
 import logo from "../assets/arsa-duragi-logo.png";
-import { languages, useI18n } from "../i18n/I18nContext.jsx";
+import { languages, useI18n } from "../i18n/i18nCore.js";
 
 import {
     ArrowUpRight,

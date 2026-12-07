@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import Reveal from "../components/Reveal.jsx";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 import { siteInfo } from "../data/siteInfo.js";
 
 const currentYear = new Date().getFullYear();

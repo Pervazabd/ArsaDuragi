@@ -12,47 +12,12 @@ import { apiRequest } from "../services/api.js";
 import DropdownSelect from "../components/DropdownSelect.jsx";
 import PropertyCard from "../components/PropertyCard.jsx";
 import Reveal from "../components/Reveal.jsx";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 import { format } from "../i18n/listingTranslations.js";
 import { usePageTitle } from "../utils/usePageTitle.js";
+import { buildQuery, initialFilters } from "../utils/propertyQuery.js";
 
-const PAGE_SIZE = 12;
 const FILTER_DELAY_MS = 350;
-
-const initialFilters = {
-    query: "",
-    zoning: "",
-    district: "",
-    minPrice: "",
-    maxPrice: "",
-    minArea: "",
-    maxArea: "",
-    sort: "newest",
-};
-
-// UI sort option -> backend sortBy / sortOrder
-const sortOptions = {
-    newest: { sortBy: "listedAt", sortOrder: "desc" },
-    "price-asc": { sortBy: "price", sortOrder: "asc" },
-    "price-desc": { sortBy: "price", sortOrder: "desc" },
-    "area-desc": { sortBy: "area", sortOrder: "desc" },
-};
-
-/** Builds the query string for GET /api/properties. Filtering, sorting and paging all happen on the server. */
-function buildQuery(filters, page) {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
-    const query = filters.query.trim();
-    if (query) params.set("search", query);
-    if (filters.zoning) params.set("zoning", filters.zoning);
-    if (filters.district) params.set("districtId", filters.district);
-    for (const key of ["minPrice", "maxPrice", "minArea", "maxArea"]) {
-        if (filters[key] !== "" && Number(filters[key]) >= 0) params.set(key, filters[key]);
-    }
-    const sort = sortOptions[filters.sort] ?? sortOptions.newest;
-    params.set("sortBy", sort.sortBy);
-    params.set("sortOrder", sort.sortOrder);
-    return params.toString();
-}
 
 const fieldClass =
     "mt-2 h-11 w-full rounded-xl border border-ink/10 bg-[#d9d5ce] px-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-ochre focus:ring-2 focus:ring-ochre/15";

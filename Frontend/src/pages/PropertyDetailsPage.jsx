@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ArrowLeft,
     Check,
@@ -16,7 +16,7 @@ import { apiRequest } from "../services/api.js";
 import Reveal from "../components/Reveal.jsx";
 import FavoriteButton from "../components/FavoriteButton.jsx";
 import { siteInfo } from "../data/siteInfo.js";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 import { format, propertyLabels } from "../i18n/listingTranslations.js";
 import { usePageTitle } from "../utils/usePageTitle.js";
 

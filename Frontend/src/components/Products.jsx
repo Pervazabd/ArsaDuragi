@@ -15,7 +15,7 @@ import { apiRequest } from "../services/api.js";
 import DropdownSelect from "./DropdownSelect.jsx";
 import PropertyCard from "./PropertyCard.jsx";
 import Reveal from "./Reveal.jsx";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 const districts = [
     "Bilecik Merkez",

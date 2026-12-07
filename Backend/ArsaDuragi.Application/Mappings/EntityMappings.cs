@@ -20,6 +20,7 @@ public static class EntityMappings
         Id = image.Id,
         Url = image.ImageUrl,
         IsMain = image.IsMain,
+        SortOrder = image.SortOrder,
         CreatedAt = image.CreatedAt
     };
 
@@ -101,5 +102,5 @@ public static class EntityMappings
     }
 
     private static IEnumerable<PropertyImage> OrderedImages(PropertyAd ad)
-        => ad.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.Id);
+        => ad.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id);
 }

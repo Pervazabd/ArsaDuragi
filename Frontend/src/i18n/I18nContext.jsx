@@ -1,16 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { I18nContext, languages } from "./i18nCore.js";
 import { aboutTranslations } from "./aboutTranslations.js";
 import { profileTranslations } from "./profileTranslations.js";
 import { listingTranslations } from "./listingTranslations.js";
+import { contactTranslations } from "./contactTranslations.js";
+import { authTranslations } from "./authTranslations.js";
 
-export const languages = [
-    { value: "az", label: "Azərbaycanca", countryLabel: "Azərbaycan", flag: "🇦🇿", triggerLabel: "AZ" },
-    { value: "tr", label: "Türkçe", countryLabel: "Türkiye", flag: "🇹🇷", triggerLabel: "TR" },
-    { value: "en", label: "English", countryLabel: "United Kingdom", flag: "🇬🇧", triggerLabel: "EN" },
-    { value: "de", label: "Deutsch", countryLabel: "Deutschland", flag: "🇩🇪", triggerLabel: "DE" },
-    { value: "es", label: "Español", countryLabel: "España", flag: "🇪🇸", triggerLabel: "ES" },
-    { value: "ru", label: "Русский", countryLabel: "Россия", flag: "🇷🇺", triggerLabel: "RU" },
-];
 
 const dictionaries = {
     az: {},
@@ -252,9 +247,16 @@ for (const language of languages) {
         dictionaries[language.value],
         listingTranslations[language.value],
     );
+    Object.assign(
+        dictionaries[language.value],
+        contactTranslations[language.value],
+    );
+    Object.assign(
+        dictionaries[language.value],
+        authTranslations[language.value],
+    );
 }
 
-const I18nContext = createContext(null);
 
 export function I18nProvider({ children }) {
     const [language, setLanguageState] = useState(() => {
@@ -280,10 +282,4 @@ export function I18nProvider({ children }) {
     }), [language]);
 
     return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
-}
-
-export function useI18n() {
-    const context = useContext(I18nContext);
-    if (!context) throw new Error("useI18n I18nProvider içinde kullanılmalıdır.");
-    return context;
 }

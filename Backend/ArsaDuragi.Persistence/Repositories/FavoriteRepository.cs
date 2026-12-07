@@ -44,6 +44,9 @@ public class FavoriteRepository : IFavoriteRepository
         return new PagedResult<Favorite> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
     }
 
+    public async Task RemoveAllForUserAsync(string userId, CancellationToken ct = default)
+        => _db.Favorites.RemoveRange(await _db.Favorites.Where(f => f.UserId == userId).ToListAsync(ct));
+
     public async Task<IReadOnlyList<int>> GetPropertyIdsAsync(string userId, CancellationToken ct = default)
         => await _db.Favorites.AsNoTracking()
             .Where(f => f.UserId == userId && f.PropertyAd.Status == PropertyStatus.Active)

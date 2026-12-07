@@ -16,5 +16,8 @@ public interface IPropertyAdRepository
 
     Task<bool> SlugExistsAsync(string slug, CancellationToken ct = default);
 
+    /// <summary>Slug and last change of every Active listing, for the sitemap.</summary>
+    Task<IReadOnlyList<(string Slug, DateTime LastModified)>> GetActiveSitemapEntriesAsync(CancellationToken ct = default);
+
     Task AddAsync(PropertyAd property, CancellationToken ct = default);
 }

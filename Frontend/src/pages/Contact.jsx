@@ -19,9 +19,12 @@ import {
 
     CheckCircle2,
 
+    Send,
+
 } from "lucide-react";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 import { siteInfo } from "../data/siteInfo.js";
+import { apiRequest } from "../services/api.js";
 
 const CONFIG = {
     ...siteInfo,
@@ -45,6 +48,8 @@ const initialForm = {
 
     message: "",
 
+    website: "", // honeypot, hidden from people
+
 };
 
 const inputClass =
@@ -60,6 +65,10 @@ function ContactForm() {
 
     const [submitted, setSubmitted] = useState(false);
 
+    const [sending, setSending] = useState(false);
+
+    const [sendError, setSendError] = useState("");
+
     const update = (field, value) => {
 
         setForm((prev) => ({ ...prev, [field]: value }));
@@ -68,7 +77,7 @@ function ContactForm() {
 
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
 
         e.preventDefault();
 
@@ -112,43 +121,42 @@ function ContactForm() {
 
         }
 
-        const message = [
+        setSending(true);
+        setSendError("");
 
-            "Merhaba Arsa Durağı,",
-
-            "",
-
-            `Ad Soyad: ${form.name}`,
-
-            `Telefon: ${form.phone}`,
-
-            `E-posta: ${form.email}`,
-
-            `Konu: ${form.subject}`,
-
-            "",
-
-            `Mesaj: ${form.message}`,
-
-        ].join("\n");
-
-        const url = whatsappUrl(message);
-
-        const opened = window.open(url, "_blank");
-
-        if (opened) {
-
-            opened.opener = null;
-
+        try {
+            await apiRequest("/contact", {
+                method: "POST",
+                auth: false,
+                body: {
+                    name: form.name.trim(),
+                    phone: form.phone.trim(),
+                    email: form.email.trim(),
+                    subject: form.subject,
+                    message: form.message.trim(),
+                    website: form.website,
+                },
+            });
             setSubmitted(true);
-
-        } else {
-
-            window.location.href = url;
-
+        } catch {
+            setSendError(t("messageSendFailed"));
+        } finally {
+            setSending(false);
         }
-
     };
+
+    const whatsappLink = whatsappUrl(
+        [
+            "Merhaba Arsa Durağı,",
+            "",
+            `Ad Soyad: ${form.name}`,
+            `Telefon: ${form.phone}`,
+            `E-posta: ${form.email}`,
+            `Konu: ${form.subject}`,
+            "",
+            `Mesaj: ${form.message}`,
+        ].join("\n"),
+    );
 
     if (submitted) {
 
@@ -164,13 +172,13 @@ function ContactForm() {
 
                 <h3 className="text-2xl font-semibold text-[#242722]">
 
-                    {t("whatsappReady")}
+                    {t("messageSentTitle")}
 
                 </h3>
 
                 <p className="mt-3 max-w-sm text-sm leading-7 text-[#777970]">
 
-                    {t("whatsappOpened")}
+                    {t("messageSentText")}
 
                 </p>
 
@@ -389,28 +397,46 @@ function ContactForm() {
 
             </div>
 
+            {/* Honeypot: invisible to people, bots fill it in and their message is dropped. */}
+            <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                value={form.website}
+                onChange={(e) => update("website", e.target.value)}
+                className="absolute left-[-10000px] h-px w-px opacity-0"
+            />
+
+            {sendError && (
+                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {sendError}
+                </p>
+            )}
+
             <button
-
                 type="submit"
-
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B99768] px-5 py-4 text-sm font-semibold text-[#1D211D] transition hover:bg-[#D0AE7C]"
-
+                disabled={sending}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B99768] px-5 py-4 text-sm font-semibold text-[#1D211D] transition hover:bg-[#D0AE7C] disabled:opacity-60"
             >
-
-                <MessageCircle size={18} />
-
-                {t("sendWhatsApp")}
-
-                <ArrowUpRight size={17} />
-
+                <Send size={18} />
+                {sending ? t("sendingMessage") : t("sendContactMessage")}
             </button>
 
+            <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#D8D5CE] px-5 py-3 text-sm font-semibold text-[#3C3F38] transition hover:bg-[#F3F1EC]"
+            >
+                <MessageCircle size={17} />
+                {t("orWriteWhatsApp")}
+                <ArrowUpRight size={16} />
+            </a>
+
             <p className="text-center text-[11px] leading-5 text-[#8B8C84]">
-
-                WhatsApp açılır. Mesaj yalnızca WhatsApp üzerinden
-
-                gönderdiğinizde iletilir.
-
+                {t("contactStoredNote")}
             </p>
 
         </form>
@@ -505,7 +531,7 @@ export default function Contact() {
                         </motion.h2>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                             <ContactItem order={0} reduceMotion={reduceMotion} icon={Phone} label={t("phone").toUpperCase()} value={CONFIG.phone} href={`tel:${CONFIG.phone.replace(/[^\d+]/g, "")}`} />
-                            <ContactItem order={1} reduceMotion={reduceMotion} icon={MessageCircle} label="WHATSAPP" value="WhatsApp'tan yazın" href={whatsappUrl("Merhaba, bilgi almak istiyorum.")} />
+                            <ContactItem order={1} reduceMotion={reduceMotion} icon={MessageCircle} label="WHATSAPP" value={t("writeOnWhatsApp")} href={whatsappUrl("Merhaba, bilgi almak istiyorum.")} />
                             <ContactItem order={2} reduceMotion={reduceMotion} icon={Mail} label={t("email").toUpperCase()} value={CONFIG.email} href={`mailto:${CONFIG.email}`} />
                             <ContactItem
                                 order={3}

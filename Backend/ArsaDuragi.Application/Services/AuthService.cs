@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Mail;
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.Auth;
 using ArsaDuragi.Application.Exceptions;
@@ -146,6 +145,9 @@ public sealed class AuthService : IAuthService
     public async Task<AuthResponseDto> RefreshAsync(
         RefreshTokenRequestDto dto, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(dto.RefreshToken))
+            throw new UnauthorizedException("Refresh token is missing. Please log in again.");
+
         var hash = _jwt.HashToken(dto.RefreshToken);
         var stored = await _refreshTokens.GetByHashAsync(hash, ct)
                      ?? throw new UnauthorizedException("Invalid refresh token.");
@@ -189,14 +191,14 @@ public sealed class AuthService : IAuthService
 
     private static string NormalizeGmail(string value)
     {
-        var email = value.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out var address) ||
-            address.Address != email || address.Host != "gmail.com")
+        try
+        {
+            return GmailAddress.Normalize(value);
+        }
+        catch (BadRequestException)
         {
             throw new BadRequestException("Registration requires a valid @gmail.com address.");
         }
-
-        return email;
     }
 
     private async Task<AuthResponseDto> IssueTokensAsync(

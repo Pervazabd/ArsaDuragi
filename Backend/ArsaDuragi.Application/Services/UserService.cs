@@ -12,14 +12,20 @@ public sealed class UserService : IUserService
 {
     private readonly IUserRepository _users;
     private readonly IRefreshTokenRepository _refreshTokens;
+    private readonly IFavoriteRepository _favorites;
+    private readonly IVerificationCodeService _codes;
+    private readonly IEmailService _email;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _current;
 
-    public UserService(IUserRepository users, IRefreshTokenRepository refreshTokens, IUnitOfWork uow,
-        ICurrentUserService current)
+    public UserService(IUserRepository users, IRefreshTokenRepository refreshTokens, IFavoriteRepository favorites,
+        IUnitOfWork uow, ICurrentUserService current, IVerificationCodeService codes, IEmailService email)
     {
+        _codes = codes;
+        _email = email;
         _users = users;
         _refreshTokens = refreshTokens;
+        _favorites = favorites;
         _uow = uow;
         _current = current;
     }
@@ -44,7 +50,7 @@ public sealed class UserService : IUserService
         // without a new verification would let anyone with a stolen session take over the account.
         var email = dto.Email?.Trim() ?? string.Empty;
         if (email.Length > 0 && !string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
-            throw new BadRequestException("The e-mail address cannot be changed from the profile.");
+            throw new BadRequestException("Change the e-mail address with the verification code flow (/api/users/me/email/request-change).");
 
         user.FullName = fullName;
         user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
@@ -77,6 +83,96 @@ public sealed class UserService : IUserService
 
         await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
         await _uow.SaveChangesAsync(ct);
+    }
+
+    public async Task RequestEmailChangeAsync(EmailChangeRequestDto dto, CancellationToken ct = default)
+    {
+        var id = OwnershipGuard.RequireUserId(_current);
+        var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
+        var newEmail = GmailAddress.Normalize(dto.NewEmail);
+
+        if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+            throw new BadRequestException("This is already your e-mail address.");
+        if (await _users.FindByEmailAsync(newEmail, ct) is not null)
+            throw new ConflictException("Email is already used by another account.");
+
+        var code = await _codes.CreateAsync(VerificationPurpose.EmailChange, EmailChangeSubject(id, newEmail), ct);
+        if (code is null)
+            throw new BadRequestException("A code was sent less than a minute ago. Please wait before asking again.");
+
+        await _email.SendAsync(newEmail, "ArsaDuragi — e-poçt dəyişikliyi kodu",
+            $"<p>E-poçt ünvanınızı dəyişmək üçün bu 6 rəqəmli kodu 30 dəqiqə ərzində daxil edin.</p><p>{code}</p>", ct);
+    }
+
+    public async Task<UserDto> ConfirmEmailChangeAsync(EmailChangeConfirmDto dto, CancellationToken ct = default)
+    {
+        var id = OwnershipGuard.RequireUserId(_current);
+        var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
+        var newEmail = GmailAddress.Normalize(dto.NewEmail);
+        var subject = EmailChangeSubject(id, newEmail);
+
+        if (!await _codes.VerifyAsync(VerificationPurpose.EmailChange, subject, dto.Code.Trim(), ct))
+            throw new BadRequestException("Invalid or expired verification code.");
+
+        var existing = await _users.FindByEmailAsync(newEmail, ct);
+        if (existing is not null && existing.Id != user.Id)
+            throw new ConflictException("Email is already used by another account.");
+
+        var oldEmail = user.Email;
+        user.Email = newEmail;
+        user.UserName = newEmail;
+        user.EmailConfirmed = true;
+
+        var update = await _users.UpdateAsync(user);
+        if (!update.Succeeded)
+            throw new BadRequestException("E-mail change failed.", update.Errors);
+
+        await _codes.ConsumeAsync(VerificationPurpose.EmailChange, subject, ct);
+
+        // Tell the old address, so an unexpected change is noticed.
+        if (!string.IsNullOrWhiteSpace(oldEmail))
+            await _email.SendAsync(oldEmail, "ArsaDuragi — e-poçt ünvanı dəyişdirildi",
+                "<p>Hesabınızın e-poçt ünvanı dəyişdirildi. Bunu siz etməmisinizsə, dərhal bizimlə əlaqə saxlayın.</p>", ct);
+
+        return await ToDtoAsync(user);
+    }
+
+    private static string EmailChangeSubject(string userId, string newEmail) => $"{userId}|{newEmail}";
+
+    public async Task DeleteMyAccountAsync(DeleteAccountDto dto, CancellationToken ct = default)
+    {
+        var id = OwnershipGuard.RequireUserId(_current);
+        var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
+
+        if (_current.IsAdmin)
+            throw new BadRequestException("An administrator account cannot delete itself. Ask another administrator.");
+
+        var check = await _users.CheckCredentialsAsync(user, dto.Password ?? string.Empty);
+        if (check == CredentialCheckResult.LockedOut)
+            throw new ForbiddenException("Too many failed attempts. The account is temporarily locked.");
+        if (check != CredentialCheckResult.Success)
+            throw new BadRequestException("The password is incorrect.");
+
+        await DeleteAsync(user, ct);
+    }
+
+    public async Task DeleteUserAsync(string userId, CancellationToken ct = default)
+    {
+        OwnershipGuard.EnsureAdmin(_current);
+        if (string.Equals(userId, _current.UserId, StringComparison.Ordinal))
+            throw new BadRequestException("You cannot delete your own account.");
+
+        var user = await _users.FindByIdAsync(userId, ct) ?? throw new NotFoundException("User not found.");
+        await DeleteAsync(user, ct);
+    }
+
+    /// <summary>Personal data is removed; listings that reference the account keep working.</summary>
+    private async Task DeleteAsync(Domain.Entities.User user, CancellationToken ct)
+    {
+        await _favorites.RemoveAllForUserAsync(user.Id, ct);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
+        await _uow.SaveChangesAsync(ct);
+        await _users.AnonymizeAsync(user);
     }
 
     public async Task<PagedResult<UserDto>> GetUsersAsync(UserListFilterDto filter, CancellationToken ct = default)

@@ -18,7 +18,7 @@ import {
 import { Link } from "react-router-dom";
 import Reveal from "../components/Reveal.jsx";
 import { siteInfo } from "../data/siteInfo.js";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 function AboutPage() {
     const { t } = useI18n();

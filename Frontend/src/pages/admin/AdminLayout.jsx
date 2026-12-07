@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Outlet, Navigate } from "react-router-dom";
 import { getMyProfile, getSession, updateStoredProfile } from "../../services/api";
 import AdminSidebar from "./AdminSidebar.jsx";
+import { useAdminI18n } from "../../i18n/useAdminI18n.js";
 
 const hasAdminRole = (roles) =>
     (roles ?? []).some((role) => String(role).toLowerCase() === "admin");
 
 export default function AdminLayout() {
+    const { L } = useAdminI18n();
     const session = getSession();
     const hasSession = Boolean(session);
     // The roles saved at login can be stale (e.g. the admin role was removed since), so ask the server once.
@@ -38,7 +40,7 @@ export default function AdminLayout() {
     if (serverCheck === "pending") {
         return (
             <div className="grid min-h-screen place-items-center bg-[#f4f5f1] text-sm text-slate-500">
-                Yükleniyor...
+                {L("Yükleniyor...")}
             </div>
         );
     }

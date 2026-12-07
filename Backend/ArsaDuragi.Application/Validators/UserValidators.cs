@@ -50,3 +50,28 @@ public class UpdateUserValidator : AbstractValidator<UpdateUserDto>
         RuleFor(x => x.Role).Must(r => r == Roles.Admin || r == Roles.User).WithMessage("Role must be Admin or User.");
     }
 }
+
+public class DeleteAccountValidator : AbstractValidator<DeleteAccountDto>
+{
+    public DeleteAccountValidator()
+    {
+        RuleFor(x => x.Password).NotEmpty().MaximumLength(100);
+    }
+}
+
+public class EmailChangeRequestValidator : AbstractValidator<EmailChangeRequestDto>
+{
+    public EmailChangeRequestValidator()
+    {
+        RuleFor(x => x.NewEmail).NotEmpty().EmailAddress().MaximumLength(256);
+    }
+}
+
+public class EmailChangeConfirmValidator : AbstractValidator<EmailChangeConfirmDto>
+{
+    public EmailChangeConfirmValidator()
+    {
+        RuleFor(x => x.NewEmail).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Code).NotEmpty().Matches(@"\A[0-9]{6}\z").WithMessage("The code must contain exactly six digits.");
+    }
+}

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Heart, LoaderCircle } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useFavorites } from "../context/useFavorites.js";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 function FavoriteButton({ propertyId, className = "" }) {
     const { t } = useI18n();

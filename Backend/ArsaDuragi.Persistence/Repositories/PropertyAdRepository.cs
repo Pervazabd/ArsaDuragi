@@ -96,6 +96,16 @@ public class PropertyAdRepository : IPropertyAdRepository
     public Task<bool> SlugExistsAsync(string slug, CancellationToken ct = default)
         => _db.PropertyAds.IgnoreQueryFilters().AnyAsync(p => p.Slug == slug, ct);
 
+    public async Task<IReadOnlyList<(string Slug, DateTime LastModified)>> GetActiveSitemapEntriesAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.PropertyAds.AsNoTracking()
+            .Where(p => p.Status == PropertyStatus.Active)
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.Slug, Changed = p.UpdatedAt ?? p.ListedAt ?? p.CreatedAt })
+            .ToListAsync(ct);
+        return rows.Select(r => (r.Slug, r.Changed)).ToList();
+    }
+
     public async Task AddAsync(PropertyAd property, CancellationToken ct = default)
         => await _db.PropertyAds.AddAsync(property, ct);
 
@@ -105,7 +115,7 @@ public class PropertyAdRepository : IPropertyAdRepository
             .Include(p => p.City)
             .Include(p => p.District)
             .Include(p => p.User)
-            .Include(p => p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.Id));
+            .Include(p => p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id));
 
         return track ? query : query.AsNoTracking();
     }

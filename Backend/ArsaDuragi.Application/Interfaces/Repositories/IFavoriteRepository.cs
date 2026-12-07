@@ -14,4 +14,5 @@ public interface IFavoriteRepository
     Task<PagedResult<Favorite>> GetByUserAsync(string userId, int page, int pageSize, CancellationToken ct = default);
 
     Task<IReadOnlyList<int>> GetPropertyIdsAsync(string userId, CancellationToken ct = default);
+    Task RemoveAllForUserAsync(string userId, CancellationToken ct = default);
 }

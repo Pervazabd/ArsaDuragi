@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IPropertyImageService, PropertyImageService>();
         services.AddScoped<IFavoriteService, FavoriteService>();
         services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<IContactService, ContactService>();
 
         return services;
     }

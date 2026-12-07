@@ -77,7 +77,7 @@ Kod 30 dəqiqə etibarlıdır və sorğudakı Gmail ünvanına bağlıdır. Beş
 
 ### Giriş
 
-`POST /api/auth/login` sorğusunda `email` və `password` göndərilir. Uğurlu giriş və qeydiyyatdan sonra `AuthResponseDto` məlumatları (`accessToken`, `refreshToken`, `roles` və s.) `localStorage["arsaDuragi.session"]` açarında saxlanılır. `AuthPage` istifadəçini `/` səhifəsinə yönləndirir.
+`POST /api/auth/login` sorğusunda `email` və `password` göndərilir. Frontend `X-Auth-Cookie: 1` başlığı və `credentials: "include"` ilə sorğu göndərir; refresh token HttpOnly cookie-də qalır. Uğurlu giriş və qeydiyyatdan sonra `accessToken`, `roles` və s. `localStorage["arsaDuragi.session"]` açarında saxlanılır (refresh token yox). `AuthPage` istifadəçini `/` səhifəsinə yönləndirir.
 
 ### Şifrə sıfırlama
 

@@ -3,7 +3,8 @@ namespace ArsaDuragi.Application.Interfaces.Services;
 public enum VerificationPurpose
 {
     Registration = 1,
-    PasswordReset = 2
+    PasswordReset = 2,
+    EmailChange = 3
 }
 
 /// <summary>Issues and checks the 6-digit codes sent by e-mail. Codes are single-use and persisted.</summary>

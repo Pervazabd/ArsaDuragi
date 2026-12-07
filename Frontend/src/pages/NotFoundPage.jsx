@@ -1,4 +1,4 @@
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
 export default function NotFound() {
     const { t } = useI18n();

@@ -40,4 +40,15 @@ Development zamanı Vite `/api` sorğularını `http://localhost:5080` ünvanın
 
 - İlanların axtarışı, filtrlənməsi, sıralanması və səhifələnməsi serverdə aparılır (`GET /api/properties`).
 - Elan etiketləri (imar, yol, infrastruktur) API-nin `*Code` sahələrinə görə seçilmiş dilə tərcümə olunur (`src/i18n/listingTranslations.js`).
-- Admin paneli (`/admin`) yalnız türkcədir.
+- Admin paneli də 6 dildə işləyir: mətnlər kodda türkcə yazılır və açar kimi istifadə olunur (`L("Yeni İlan")`), digər dillər `src/i18n/adminTranslations.js`-dədir. `npm test` hər mətnin bütün dillərdə olduğunu yoxlayır.
+- Refresh token HttpOnly cookie-də saxlanılır; `localStorage`-da yalnız access token və istifadəçi məlumatı olur.
+
+## Testlər
+
+```bash
+npm test
+```
+
+## Docker
+
+Kök qovluqdakı `docker-compose.yml` SQL Server, API və nginx-də saytı birlikdə işə salır (`.env.example` → `.env`).

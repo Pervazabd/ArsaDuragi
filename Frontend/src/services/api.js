@@ -4,6 +4,13 @@ const API_BASE_URL = (
 
 const SESSION_KEY = "arsaDuragi.session";
 
+// The refresh token lives in an HttpOnly cookie set by the API (JavaScript cannot read it, so an XSS bug
+// cannot steal it). This header asks the API for that cookie mode; credentials: "include" sends the cookie.
+const AUTH_COOKIE_OPTIONS = {
+  headers: { "X-Auth-Cookie": "1" },
+  credentials: "include",
+};
+
 let refreshPromise = null;
 
 export class ApiError extends Error {
@@ -27,10 +34,11 @@ export function getSession() {
 }
 
 export function saveSession(authData) {
-  if (!authData?.accessToken || !authData?.refreshToken) {
+  if (!authData?.accessToken) {
     throw new Error("Backend authentication response is incomplete.");
   }
 
+  // No refreshToken here on purpose: it stays in the HttpOnly cookie.
   const session = {
     userId: authData.userId,
     fullName: authData.fullName,
@@ -38,7 +46,6 @@ export function saveSession(authData) {
     roles: authData.roles ?? [],
     accessToken: authData.accessToken,
     accessTokenExpiresAt: authData.accessTokenExpiresAt,
-    refreshToken: authData.refreshToken,
     refreshTokenExpiresAt: authData.refreshTokenExpiresAt,
   };
 
@@ -99,20 +106,20 @@ async function refreshAccessToken() {
   refreshPromise = (async () => {
     const session = getSession();
 
-    if (!session?.refreshToken) {
-      clearSession();
+    if (!session) {
       throw new ApiError("Your session has expired. Please log in again.", 401);
     }
 
     try {
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          ...AUTH_COOKIE_OPTIONS.headers,
         },
-        body: JSON.stringify({
-          refreshToken: session.refreshToken,
-        }),
+        // Sessions saved before the cookie change still hold the token: send it once, the API then sets the cookie.
+        body: JSON.stringify(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
       });
 
       const result = await readResponse(response);
@@ -216,6 +223,7 @@ export async function login(credentials) {
     method: "POST",
     auth: false,
     body: credentials,
+    ...AUTH_COOKIE_OPTIONS,
   });
 
   return saveSession(data);
@@ -239,11 +247,32 @@ export function changeMyPassword(passwords) {
   });
 }
 
+export function requestEmailChange(newEmail) {
+  return apiRequest("/users/me/email/request-change", {
+    method: "POST",
+    body: { newEmail },
+  });
+}
+
+export function confirmEmailChange(newEmail, code) {
+  return apiRequest("/users/me/email/confirm", {
+    method: "POST",
+    body: { newEmail, code },
+  });
+}
+
+/** Deletes (anonymizes) the signed-in account, then ends the local session. */
+export async function deleteMyAccount(password) {
+  await apiRequest("/users/me", { method: "DELETE", body: { password } });
+  await logout();
+}
+
 export async function register(userData) {
   const data = await apiRequest("/auth/register", {
     method: "POST",
     auth: false,
     body: userData,
+    ...AUTH_COOKIE_OPTIONS,
   });
 
   return saveSession(data);
@@ -277,16 +306,17 @@ export async function logout() {
   const session = getSession();
 
   try {
-    if (session?.refreshToken) {
+    if (session) {
       await apiRequest("/auth/logout", {
         method: "POST",
         auth: false,
         retry: false,
-        body: {
-          refreshToken: session.refreshToken,
-        },
+        body: session.refreshToken ? { refreshToken: session.refreshToken } : {},
+        ...AUTH_COOKIE_OPTIONS,
       });
     }
+  } catch {
+    // The local session is cleared anyway; an expired cookie is not an error for the user.
   } finally {
     clearSession();
   }

@@ -71,3 +71,12 @@ public class UserListFilterValidator : AbstractValidator<UserListFilterDto>
         RuleFor(x => x.Search).MaximumLength(100);
     }
 }
+
+public class ReorderImagesValidator : AbstractValidator<ArsaDuragi.Application.DTOs.PropertyImage.ReorderImagesDto>
+{
+    public ReorderImagesValidator()
+    {
+        RuleFor(x => x.ImageIds).NotEmpty().Must(ids => ids.Count <= ArsaDuragi.Application.Common.UploadLimits.MaxImagesPerProperty)
+            .WithMessage("Too many image ids.");
+    }
+}
