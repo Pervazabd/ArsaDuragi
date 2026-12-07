@@ -39,7 +39,11 @@ public static class ApplicationBuilderExtensions
 
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
-        // First, so it can catch exceptions thrown by everything below it.
+        // Before anything that looks at the client IP or scheme (rate limiting, HTTPS redirection).
+        if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+            app.UseForwardedHeaders();
+
+        // Catches exceptions thrown by everything below it.
         app.UseMiddleware<ExceptionMiddleware>();
 
         if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))

@@ -21,7 +21,7 @@ export function getSession() {
     return value ? JSON.parse(value) : null;
   } catch {
     localStorage.removeItem(SESSION_KEY);
-  window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
+    window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
     return null;
   }
 }
@@ -45,6 +45,23 @@ export function saveSession(authData) {
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
   return session;
+}
+
+/** Keeps the stored session (shown in the navbar) in step after the profile was edited. */
+export function updateStoredProfile(profile) {
+  const session = getSession();
+  if (!session) return;
+
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({
+      ...session,
+      fullName: profile.fullName ?? session.fullName,
+      email: profile.email ?? session.email,
+      roles: profile.roles ?? session.roles,
+    })
+  );
+  window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
 }
 
 export function clearSession() {

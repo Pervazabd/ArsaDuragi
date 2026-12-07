@@ -1,4 +1,6 @@
 using ArsaDuragi.Application.Interfaces.Repositories;
+using ArsaDuragi.Application.Interfaces.Services;
+using ArsaDuragi.Persistence.Services;
 using ArsaDuragi.Domain.Entities;
 using ArsaDuragi.Persistence.Context;
 using ArsaDuragi.Persistence.Repositories;
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ICityRepository, CityRepository>();
         services.AddScoped<IDistrictRepository, DistrictRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IVerificationCodeService, VerificationCodeService>();
 
         services.AddScoped<DataSeeder>();
         return services;

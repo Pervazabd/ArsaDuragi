@@ -29,6 +29,7 @@ import {
     getMyProfile,
     getSession,
     updateMyProfile,
+    updateStoredProfile,
 } from "../services/api";
 import { useI18n } from "../i18n/I18nContext.jsx";
 
@@ -46,6 +47,8 @@ function ProfileInput({
     type = "text",
     placeholder,
     autoComplete,
+    readOnly = false,
+    hint,
 }) {
     return (
         <label className="group block">
@@ -67,6 +70,8 @@ function ProfileInput({
                     onChange={onChange}
                     placeholder={placeholder}
                     autoComplete={autoComplete}
+                    readOnly={readOnly}
+                    aria-readonly={readOnly || undefined}
                     className="h-[54px] w-full rounded-xl border
                     border-[#e4e8e1] bg-[#f8f9f6] pl-12 pr-4
                     text-sm text-[#243b30] outline-none
@@ -74,9 +79,14 @@ function ProfileInput({
                     placeholder:text-[#a2aaa3]
                     hover:border-[#bac7bc]
                     focus:border-[#a58b60] focus:bg-white
-                    focus:ring-4 focus:ring-[#a58b60]/10"
+                    focus:ring-4 focus:ring-[#a58b60]/10
+                    read-only:cursor-not-allowed read-only:bg-[#eef0eb]
+                    read-only:text-[#5d6b62] read-only:focus:ring-0"
                 />
             </div>
+            {hint && (
+                <span className="mt-2 block text-xs text-[#7d877f]">{hint}</span>
+            )}
         </label>
     );
 }
@@ -166,6 +176,7 @@ export default function ProfilePage() {
     const navigate = useNavigate();
     const { t } = useI18n();
     const session = getSession();
+    const hasSession = Boolean(session);
     const dialogRef = useRef(null);
 
     const [profile, setProfile] = useState({
@@ -188,7 +199,7 @@ export default function ProfilePage() {
     const [confirmOpen, setConfirmOpen] = useState(false);
 
     useEffect(() => {
-        if (!session) return;
+        if (!hasSession) return;
 
         let active = true;
 
@@ -205,6 +216,7 @@ export default function ProfilePage() {
                 setProfile(userData);
                 setInitialProfile(userData);
                 setLoadFailed(false);
+                updateStoredProfile(data);
             })
             .catch((err) => {
                 if (!active) return;
@@ -219,7 +231,7 @@ export default function ProfilePage() {
         return () => {
             active = false;
         };
-    }, []);
+    }, [hasSession]);
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -346,7 +358,8 @@ export default function ProfilePage() {
                     phoneNumber: profile.phoneNumber.trim(),
                 };
 
-                await updateMyProfile(updatedProfile);
+                const saved = await updateMyProfile(updatedProfile);
+                updateStoredProfile(saved ?? updatedProfile);
 
                 setProfile(updatedProfile);
                 setInitialProfile(updatedProfile);
@@ -884,12 +897,8 @@ export default function ProfilePage() {
                                                     value={profile.email}
                                                     placeholder="example@mail.com"
                                                     autoComplete="email"
-                                                    onChange={(event) =>
-                                                        updateField(
-                                                            "email",
-                                                            event.target.value
-                                                        )
-                                                    }
+                                                    readOnly
+                                                    hint={t("emailLocked")}
                                                 />
 
                                                 <ProfileInput

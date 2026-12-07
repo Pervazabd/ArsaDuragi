@@ -71,7 +71,7 @@ public class PropertyAdRepository : IPropertyAdRepository
         var items = await ordered
             .Include(p => p.City)
             .Include(p => p.District)
-            .Include(p => p.Images)
+            .Include(p => p.Images.Where(i => i.IsMain)) // the card only shows the main image
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -89,7 +89,7 @@ public class PropertyAdRepository : IPropertyAdRepository
         => await _db.PropertyAds.AsNoTracking()
             .Where(p => p.Status == PropertyStatus.Active && p.IsFeatured)
             .OrderByDescending(p => p.ListedAt ?? p.CreatedAt).ThenByDescending(p => p.Id)
-            .Include(p => p.City).Include(p => p.District).Include(p => p.Images)
+            .Include(p => p.City).Include(p => p.District).Include(p => p.Images.Where(i => i.IsMain))
             .Take(take)
             .ToListAsync(ct);
 

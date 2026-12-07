@@ -25,7 +25,7 @@ import { siteInfo } from "../data/siteInfo.js";
 
 const CONFIG = {
     ...siteInfo,
-    email: "arsadurag1@gmail.com",
+    email: siteInfo.secondaryEmail,
     workingHours: "Pzt - Cmt / 09:00 - 00:00",
 };
 

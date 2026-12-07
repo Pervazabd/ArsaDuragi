@@ -5,29 +5,32 @@ import { apiRequest } from "../../services/api";
 
 export default function AdminHome() {
     const [properties, setProperties] = useState([]);
-    const [users, setUsers] = useState([]);
     const [propertyTotal, setPropertyTotal] = useState(0);
+    const [pending, setPending] = useState(0);
+    const [active, setActive] = useState(0);
     const [userTotal, setUserTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     useEffect(() => {
+        // Counts come from the server's totalCount (pageSize=1), so they stay right with any number of listings.
         Promise.all([
-            apiRequest("/admin/properties?pageSize=50"),
-            apiRequest("/admin/users?pageSize=100"),
+            apiRequest("/admin/properties?pageSize=7"),
+            apiRequest("/admin/properties?status=Pending&pageSize=1"),
+            apiRequest("/admin/properties?status=Active&pageSize=1"),
+            apiRequest("/admin/users?pageSize=1"),
         ])
-            .then(([propertyPage, userPage]) => {
-                setProperties(propertyPage?.items ?? []);
-                setUsers(userPage?.items ?? []);
-                setPropertyTotal(propertyPage?.totalCount ?? propertyPage?.items?.length ?? 0);
-                setUserTotal(userPage?.totalCount ?? userPage?.items?.length ?? 0);
+            .then(([latest, pendingPage, activePage, userPage]) => {
+                setProperties(latest?.items ?? []);
+                setPropertyTotal(latest?.totalCount ?? 0);
+                setPending(pendingPage?.totalCount ?? 0);
+                setActive(activePage?.totalCount ?? 0);
+                setUserTotal(userPage?.totalCount ?? 0);
             })
             .catch((err) => setError(err.message))
             .finally(() => setLoading(false));
     }, []);
 
-    const pending = properties.filter((item) => item.status === "Pending").length;
-    const active = properties.filter((item) => item.status === "Active").length;
     const statusLabels = {
         Pending: "Onay Bekliyor",
         Active: "Aktif",

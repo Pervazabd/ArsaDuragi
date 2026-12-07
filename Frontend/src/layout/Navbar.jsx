@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useRef, useState } from "react";
 import {
     Link,
@@ -156,12 +156,14 @@ function Navbar() {
         };
     }, []);
 
-    // CLOSE MENUS ON ROUTE CHANGE
+    // CLOSE MENUS ON ROUTE CHANGE (adjusted during render, as React recommends, instead of in an effect)
 
-    useEffect(() => {
+    const [menuPathname, setMenuPathname] = useState(pathname);
+    if (menuPathname !== pathname) {
+        setMenuPathname(pathname);
         setMenuOpen(false);
         setProfileOpen(false);
-    }, [pathname]);
+    }
 
     // OUTSIDE CLICK
 

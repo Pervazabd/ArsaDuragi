@@ -16,8 +16,7 @@ public sealed class AuthService : IAuthService
     private readonly IJwtService _jwt;
     private readonly IUnitOfWork _uow;
     private readonly IEmailService _email;
-    private readonly IRegistrationEmailToken _registrationEmailToken;
-    private readonly IPasswordResetCode _passwordResetCode;
+    private readonly IVerificationCodeService _codes;
 
     public AuthService(
         IUserRepository users,
@@ -25,16 +24,14 @@ public sealed class AuthService : IAuthService
         IJwtService jwt,
         IUnitOfWork uow,
         IEmailService email,
-        IRegistrationEmailToken registrationEmailToken,
-        IPasswordResetCode passwordResetCode)
+        IVerificationCodeService codes)
     {
         _users = users;
         _refreshTokens = refreshTokens;
         _jwt = jwt;
         _uow = uow;
         _email = email;
-        _registrationEmailToken = registrationEmailToken;
-        _passwordResetCode = passwordResetCode;
+        _codes = codes;
     }
 
     public async Task RequestPasswordResetAsync(
@@ -44,8 +41,7 @@ public sealed class AuthService : IAuthService
         if (user?.Email is not { } email || user.PasswordHash is null)
             return;
 
-        var identityToken = await _users.GeneratePasswordResetTokenAsync(user);
-        var code = _passwordResetCode.Create(user.Id, identityToken);
+        var code = await _codes.CreateAsync(VerificationPurpose.PasswordReset, user.Id, ct);
         if (code is null)
             return;
 
@@ -65,8 +61,11 @@ public sealed class AuthService : IAuthService
         var user = await _users.FindByEmailAsync(dto.Email.Trim(), ct)
                    ?? throw new BadRequestException(invalid);
 
-        var identityToken = _passwordResetCode.GetIdentityToken(user.Id, dto.Token)
-                            ?? throw new BadRequestException(invalid);
+        if (!await _codes.VerifyAsync(VerificationPurpose.PasswordReset, user.Id, dto.Token.Trim(), ct))
+            throw new BadRequestException(invalid);
+
+        // The e-mailed code proved ownership of the address; Identity's own token is created and used right here.
+        var identityToken = await _users.GeneratePasswordResetTokenAsync(user);
 
         // Identity saves the changed password and the tracked token revocations together.
         await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
@@ -74,6 +73,8 @@ public sealed class AuthService : IAuthService
 
         if (!result.Succeeded)
             throw new BadRequestException(invalid, result.Errors);
+
+        await _codes.ConsumeAsync(VerificationPurpose.PasswordReset, user.Id, ct);
     }
 
     public async Task RequestRegistrationVerificationAsync(
@@ -83,7 +84,7 @@ public sealed class AuthService : IAuthService
         if (await _users.FindByEmailAsync(email, ct) is not null)
             return;
 
-        var code = _registrationEmailToken.Create(email);
+        var code = await _codes.CreateAsync(VerificationPurpose.Registration, email, ct);
         if (code is null)
             return;
 
@@ -99,7 +100,7 @@ public sealed class AuthService : IAuthService
     {
         var email = NormalizeGmail(dto.Email);
         if (string.IsNullOrWhiteSpace(dto.VerificationToken) ||
-            !_registrationEmailToken.IsValid(email, dto.VerificationToken.Trim()))
+            !await _codes.VerifyAsync(VerificationPurpose.Registration, email, dto.VerificationToken.Trim(), ct))
         {
             throw new BadRequestException("Invalid or expired Gmail verification code.");
         }
@@ -122,6 +123,7 @@ public sealed class AuthService : IAuthService
             throw new BadRequestException("Registration failed.", result.Errors);
 
         await _users.AddToRoleAsync(user, Roles.User);
+        await _codes.ConsumeAsync(VerificationPurpose.Registration, email, ct);
         return await IssueTokensAsync(user, rotatedFrom: null, ct);
     }
 

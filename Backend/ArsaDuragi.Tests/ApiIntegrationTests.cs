@@ -206,7 +206,8 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
             ConfirmPassword = "Passw0rd1",
             VerificationToken = token,
         });
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        // The code was consumed by the successful registration, so it is rejected before the duplicate check.
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
     }
 
     [Fact]
@@ -561,6 +562,11 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.Equal("image/jpeg", served.Content.Headers.ContentType?.MediaType);
         Assert.Contains("nosniff", served.Headers.GetValues("X-Content-Type-Options"));
 
+        // replacing an image without sending a file is a clear 400, not a crash
+        var noFile = new MultipartFormDataContent { { new StringContent("x"), "other" } };
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PutAsync($"/api/properties/{created.Id}/images/{images[0].Id}", noFile)).StatusCode);
+
         // another user cannot touch the image
         var stranger = await RegisterAsync();
         Assert.Equal(HttpStatusCode.Forbidden,
@@ -591,6 +597,38 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         // owner cannot feature his own listing
         Assert.Equal(HttpStatusCode.Forbidden,
             (await WithToken(owner.AccessToken).PutAsJsonAsync($"/api/admin/properties/{created.Id}/featured", new SetFeaturedDto { IsFeatured = true })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Profile_update_keeps_the_verified_email_and_validates_the_phone()
+    {
+        var auth = await RegisterAsync();
+        var client = WithToken(auth.AccessToken);
+
+        var ok = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = auth.Email, PhoneNumber = "+994 50 111 22 33" });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("New Name", (await Data<UserDto>(ok)).FullName);
+
+        var emailChange = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = "someone-else@gmail.com" });
+        Assert.Equal(HttpStatusCode.BadRequest, emailChange.StatusCode);
+
+        var badPhone = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = auth.Email, PhoneNumber = "call me" });
+        Assert.Equal(HttpStatusCode.BadRequest, badPhone.StatusCode);
+
+        var me = await Data<UserDto>(await client.GetAsync("/api/users/me"));
+        Assert.Equal(auth.Email, me.Email);
+    }
+
+    [Fact]
+    public async Task Weak_new_password_is_rejected_by_validation()
+    {
+        var auth = await RegisterAsync();
+        var response = await WithToken(auth.AccessToken).PutAsJsonAsync("/api/users/me/password",
+            new ChangePasswordDto { CurrentPassword = "Passw0rd1", NewPassword = "weak", ConfirmPassword = "weak" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

@@ -1,8 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import Layout from "../layout/Layout.jsx";
-import Hero from "../components/Hero.jsx";
-import Products from "../components/Products.jsx";
+import HomePage from "../pages/HomePage.jsx";
 
 import AuthPage from "../pages/AuthPage.jsx";
 import PropertiesPage from "../pages/PropertiesPage.jsx";
@@ -17,15 +16,6 @@ import AdminListings from "../pages/admin/AdminListings.jsx";
 import AdminUsers from "../pages/admin/AdminUsers.jsx";
 import AdminLocations from "../pages/admin/AdminLocations.jsx";
 import ProfilePage from "../pages/ProfilePage.jsx";
-
-function HomePage() {
-    return (
-        <>
-            <Hero />
-            <Products />
-        </>
-    );
-}
 
 const router = createBrowserRouter([
     { path: "/login", element: <AuthPage mode="login" /> },

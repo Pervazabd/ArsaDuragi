@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -8,6 +9,7 @@ using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.Interfaces.Services;
 using ArsaDuragi.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -30,6 +32,7 @@ public static class ServiceCollectionExtensions
         AddJwtAuthentication(services, configuration);
         services.AddAuthorization();
         AddCors(services, configuration);
+        AddForwardedHeaders(services, configuration);
         AddRateLimiting(services, configuration);
         AddSwagger(services);
 
@@ -104,6 +107,24 @@ public static class ServiceCollectionExtensions
 
         services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
             policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+    }
+
+    /// <summary>
+    /// Behind nginx / IIS / a load balancer every request seems to come from the proxy's IP, so the per-IP
+    /// login rate limit would be shared by all visitors. With ForwardedHeaders:Enabled=true the real client IP is
+    /// read from X-Forwarded-For, but only when the request comes from a trusted proxy (loopback by default,
+    /// plus ForwardedHeaders:KnownProxies) - otherwise anyone could fake the header to dodge the limit.
+    /// </summary>
+    private static void AddForwardedHeaders(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+            {
+                if (IPAddress.TryParse(proxy, out var address)) options.KnownProxies.Add(address);
+            }
+        });
     }
 
     private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)

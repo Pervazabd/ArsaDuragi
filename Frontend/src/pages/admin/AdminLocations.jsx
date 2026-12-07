@@ -6,31 +6,31 @@ export default function AdminLocations() {
     const [cities, setCities] = useState([]);
     const [districts, setDistricts] = useState([]);
     const [tab, setTab] = useState("cities");
-    const [loading, setLoading] = useState(true);
+    const [reloadToken, setReloadToken] = useState(0);
+    const [loadedToken, setLoadedToken] = useState(-1);
     const [error, setError] = useState("");
     const [modal, setModal] = useState(false);
     const [editing, setEditing] = useState(null);
     const [name, setName] = useState("");
     const [cityId, setCityId] = useState("");
+    const loading = loadedToken !== reloadToken;
 
-    const load = async () => {
-        setLoading(true);
-        setError("");
-        try {
-            const [cityItems, districtItems] = await Promise.all([
-                apiRequest("/cities", { auth: false }),
-                apiRequest("/districts", { auth: false }),
-            ]);
-            setCities(cityItems ?? []);
-            setDistricts(districtItems ?? []);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    useEffect(() => {
+        let active = true;
+        Promise.all([apiRequest("/cities", { auth: false }), apiRequest("/districts", { auth: false })])
+            .then(([cityItems, districtItems]) => {
+                if (!active) return;
+                setCities(cityItems ?? []);
+                setDistricts(districtItems ?? []);
+            })
+            .catch((err) => active && setError(err.message))
+            .finally(() => active && setLoadedToken(reloadToken));
+        return () => {
+            active = false;
+        };
+    }, [reloadToken]);
 
-    useEffect(() => { load(); }, []);
+    const load = () => setReloadToken((value) => value + 1);
 
     const openCreate = () => {
         setEditing(null);
@@ -61,7 +61,7 @@ export default function AdminLocations() {
                 else await apiRequest("/districts", { method: "POST", body: payload });
             }
             setModal(false);
-            await load();
+            load();
         } catch (err) {
             setError(err.message);
         }
@@ -71,7 +71,7 @@ export default function AdminLocations() {
         if (!window.confirm(`"${item.name}" silinsin mi?`)) return;
         try {
             await apiRequest(`/${tab === "cities" ? "cities" : "districts"}/${item.id}`, { method: "DELETE" });
-            await load();
+            load();
         } catch (err) {
             setError(err.message);
         }

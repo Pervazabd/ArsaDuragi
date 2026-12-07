@@ -4,7 +4,7 @@ using ArsaDuragi.Application.DTOs.Auth;
 using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Repositories;
 using ArsaDuragi.Application.Interfaces.Services;
-using AutoMapper;
+using ArsaDuragi.Application.Mappings;
 
 namespace ArsaDuragi.Application.Services;
 
@@ -14,16 +14,14 @@ public sealed class UserService : IUserService
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _current;
-    private readonly IMapper _mapper;
 
     public UserService(IUserRepository users, IRefreshTokenRepository refreshTokens, IUnitOfWork uow,
-        ICurrentUserService current, IMapper mapper)
+        ICurrentUserService current)
     {
         _users = users;
         _refreshTokens = refreshTokens;
         _uow = uow;
         _current = current;
-        _mapper = mapper;
     }
 
     public async Task<UserDto> GetMeAsync(CancellationToken ct = default)
@@ -39,19 +37,16 @@ public sealed class UserService : IUserService
         var user = await _users.FindByIdAsync(id, ct) ?? throw new NotFoundException("User not found.");
 
         var fullName = dto.FullName.Trim();
-        var email = dto.Email.Trim();
         if (fullName.Length < 2)
             throw new BadRequestException("Full name must contain at least 2 characters.");
-        if (email.Length == 0)
-            throw new BadRequestException("Email is required.");
 
-        var existing = await _users.FindByEmailAsync(email, ct);
-        if (existing is not null && existing.Id != user.Id)
-            throw new BadRequestException("Email is already used by another account.");
+        // The e-mail is the verified login identity (a code was sent to it at registration). Changing it here
+        // without a new verification would let anyone with a stolen session take over the account.
+        var email = dto.Email?.Trim() ?? string.Empty;
+        if (email.Length > 0 && !string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
+            throw new BadRequestException("The e-mail address cannot be changed from the profile.");
 
         user.FullName = fullName;
-        user.Email = email;
-        user.UserName = email;
         user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
 
         var update = await _users.UpdateAsync(user);
@@ -135,7 +130,7 @@ public sealed class UserService : IUserService
 
         var existing = await _users.FindByEmailAsync(email, ct);
         if (existing is not null && existing.Id != userId)
-            throw new BadRequestException("Email is already used by another account.");
+            throw new ConflictException("Email is already used by another account.");
 
         user.FullName = fullName;
         user.Email = email;
@@ -149,8 +144,7 @@ public sealed class UserService : IUserService
         await _users.SetRolesAsync(user, dto.Role == Roles.Admin
             ? new[] { Roles.User, Roles.Admin }
             : new[] { Roles.User });
-        await _uow.SaveChangesAsync(ct);
-
+        // Roles / e-mail are inside the access token: force a fresh login.
         await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
         await _uow.SaveChangesAsync(ct);
         return await ToDtoAsync(user);
@@ -158,7 +152,7 @@ public sealed class UserService : IUserService
 
     private async Task<UserDto> ToDtoAsync(Domain.Entities.User user)
     {
-        var dto = _mapper.Map<UserDto>(user);
+        var dto = user.ToDto();
         dto.Roles = (await _users.GetRolesAsync(user)).ToList();
         return dto;
     }

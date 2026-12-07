@@ -1,37 +1,54 @@
 import { useEffect, useState } from "react";
-import { Search, Lock, Unlock, ShieldCheck, UserRound, RefreshCw, Pencil } from "lucide-react";
+import { Search, Lock, Unlock, ShieldCheck, UserRound, RefreshCw, Pencil, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "../../services/api";
 
+const PAGE_SIZE = 25;
+
 export default function AdminUsers() {
-    const [users, setUsers] = useState([]);
     const [search, setSearch] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [appliedSearch, setAppliedSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const [reloadToken, setReloadToken] = useState(0);
+    const [list, setList] = useState({ key: null, items: [], totalPages: 0, totalCount: 0, error: "" });
     const [error, setError] = useState("");
     const [editing, setEditing] = useState(null);
     const [saving, setSaving] = useState(false);
 
-    const load = async () => {
-        setLoading(true);
-        setError("");
-        try {
-            const params = new URLSearchParams({ page: "1", pageSize: "100" });
-            if (search) params.set("search", search);
-            const page = await apiRequest(`/admin/users?${params}`);
-            setUsers(page?.items ?? []);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const listKey = JSON.stringify([page, appliedSearch, reloadToken]);
+    const loading = list.key !== listKey;
+    const users = list.items;
 
-    useEffect(() => { load(); }, []);
+    useEffect(() => {
+        let active = true;
+        const [requestPage, searchText] = JSON.parse(listKey);
+        const params = new URLSearchParams({ page: String(requestPage), pageSize: String(PAGE_SIZE) });
+        if (searchText) params.set("search", searchText);
+
+        apiRequest(`/admin/users?${params}`)
+            .then((data) => {
+                if (active) setList({ key: listKey, items: data?.items ?? [], totalPages: data?.totalPages ?? 0, totalCount: data?.totalCount ?? 0, error: "" });
+            })
+            .catch((err) => {
+                if (active) setList({ key: listKey, items: [], totalPages: 0, totalCount: 0, error: err.message });
+            });
+        return () => {
+            active = false;
+        };
+    }, [listKey]);
+
+    const load = () => setReloadToken((value) => value + 1);
+
+    const applySearch = () => {
+        setAppliedSearch(search.trim());
+        setPage(1);
+        load();
+    };
 
     const setLocked = async (user, lock) => {
         if (lock && !window.confirm(`${user.fullName || user.email} adlı kullanıcıyı engellemek istiyor musunuz?`)) return;
         try {
             await apiRequest(`/admin/users/${encodeURIComponent(user.id)}/${lock ? "lock" : "unlock"}`, { method: "PUT" });
-            await load();
+            load();
         } catch (err) {
             setError(err.message);
         }
@@ -62,7 +79,7 @@ export default function AdminUsers() {
                 },
             });
             setEditing(null);
-            await load();
+            load();
         } catch (err) {
             setError(err.message);
         } finally {
@@ -82,14 +99,14 @@ export default function AdminUsers() {
                 </button>
             </div>
 
-            {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+            {(error || list.error) && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error || list.error}</div>}
 
             <div className="mb-5 flex rounded-2xl border border-[#e2e4dc] bg-white p-3">
                 <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#e7e8e1] px-3">
                     <Search size={17} className="text-[#9a794f]" />
-                    <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && load()} placeholder="Ad, e-posta veya telefon ile ara..." className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+                    <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => event.key === "Enter" && applySearch()} placeholder="Ad, e-posta veya telefon ile ara..." className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
                 </label>
-                <button type="button" onClick={load} className="ml-3 h-11 rounded-xl bg-[#252920] px-4 text-sm font-semibold text-white">Ara</button>
+                <button type="button" onClick={applySearch} className="ml-3 h-11 rounded-xl bg-[#252920] px-4 text-sm font-semibold text-white">Ara</button>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-[#e2e4dc] bg-white">
@@ -128,6 +145,16 @@ export default function AdminUsers() {
                     </table>
                     {loading && <p className="py-14 text-center text-sm text-slate-500">Yükleniyor...</p>}
                     {!loading && !users.length && <p className="py-14 text-center text-sm text-slate-500">Kullanıcı bulunamadı.</p>}
+                    {list.totalPages > 1 && (
+                        <div className="flex items-center justify-between border-t border-[#eceee7] px-5 py-3 text-sm">
+                            <span className="text-slate-500">Toplam {list.totalCount} kullanıcı</span>
+                            <div className="flex items-center gap-2">
+                                <button type="button" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)} className="grid size-9 place-items-center rounded-lg border border-[#e2e4dc] disabled:opacity-40" aria-label="Önceki sayfa"><ChevronLeft size={16} /></button>
+                                <span>Sayfa {page} / {list.totalPages}</span>
+                                <button type="button" disabled={page >= list.totalPages || loading} onClick={() => setPage(page + 1)} className="grid size-9 place-items-center rounded-lg border border-[#e2e4dc] disabled:opacity-40" aria-label="Sonraki sayfa"><ChevronRight size={16} /></button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {editing && (

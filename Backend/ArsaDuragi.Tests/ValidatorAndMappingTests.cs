@@ -4,16 +4,12 @@ using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.Mappings;
 using ArsaDuragi.Application.Validators;
 using ArsaDuragi.Domain.Enums;
-using AutoMapper;
 using Xunit;
 
 namespace ArsaDuragi.Tests;
 
 public class ValidatorAndMappingTests
 {
-    [Fact]
-    public void AutoMapper_configuration_is_valid()
-        => new MapperConfiguration(c => c.AddProfile<MappingProfile>()).AssertConfigurationIsValid();
 
     private static RegisterDto Register() => new()
     {

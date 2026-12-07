@@ -6,12 +6,14 @@ import {
     ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { formatPrice } from "../data/properties.js";
+import { formatPrice } from "../utils/format.js";
 import { useI18n } from "../i18n/I18nContext.jsx";
+import { propertyLabels } from "../i18n/listingTranslations.js";
 import FavoriteButton from "./FavoriteButton.jsx";
 
 function PropertyCard({ property }) {
     const { t } = useI18n();
+    const labels = propertyLabels(t, property);
 
     const href = `/properties/${property.slug || property.id}`;
     const area = Number(property.area);
@@ -63,7 +65,7 @@ function PropertyCard({ property }) {
                     <div className="absolute left-4 right-16 top-4 flex flex-wrap gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#191b17]/90 px-3 py-1.5 text-xs font-semibold text-white shadow-sm">
                             <LandPlot size={13} className="text-[#e1c69a]" aria-hidden="true" />
-                            {property.type || t("land")}
+                            {labels.type || t("land")}
                         </span>
 
                         {property.featured && (
@@ -100,12 +102,12 @@ function PropertyCard({ property }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#7b603b]">
                         <span className="size-1.5 rounded-full bg-[#b99561]" aria-hidden="true" />
-                        {property.transaction || t("forSale")}
+                        {t("forSale")}
                     </span>
 
-                    {property.zoning && (
+                    {labels.zoning && (
                         <span className="rounded-lg bg-[#f5f3ed] px-2.5 py-1 text-xs font-medium text-[#595a50]">
-                            {property.zoning}
+                            {labels.zoning}
                         </span>
                     )}
                 </div>

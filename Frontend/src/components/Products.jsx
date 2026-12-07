@@ -50,11 +50,21 @@ function Products() {
         let isCurrent = true;
 
         apiRequest("/properties/featured?take=9", { auth: false })
-            .then((data) => {
+            .then(async (data) => {
                 if (!Array.isArray(data)) {
                     throw new Error("Elan siyahısı düzgün formatda deyil.");
                 }
-                if (isCurrent) setProperties(data);
+                if (data.length > 0) return data;
+
+                // No listing is marked as featured yet: show the newest listings instead of an empty section.
+                const latest = await apiRequest(
+                    "/properties?page=1&pageSize=9&sortBy=listedAt&sortOrder=desc",
+                    { auth: false },
+                );
+                return latest?.items ?? [];
+            })
+            .then((items) => {
+                if (isCurrent) setProperties(items);
             })
             .catch((error) => {
                 if (isCurrent) setLoadError(error.message);
@@ -69,7 +79,7 @@ function Products() {
     }, []);
 
     const featuredProperties = useMemo(() => {
-        let result = properties.filter((property) => property.featured);
+        let result = [...properties];
 
         if (search.trim()) {
             const query = search.trim().toLocaleLowerCase("tr-TR");

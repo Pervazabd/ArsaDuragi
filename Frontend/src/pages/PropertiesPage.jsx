@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ArrowDownWideNarrow,
+    ChevronLeft,
+    ChevronRight,
     MapPin,
     RotateCcw,
     Search,
@@ -10,6 +12,12 @@ import { apiRequest } from "../services/api.js";
 import DropdownSelect from "../components/DropdownSelect.jsx";
 import PropertyCard from "../components/PropertyCard.jsx";
 import Reveal from "../components/Reveal.jsx";
+import { useI18n } from "../i18n/I18nContext.jsx";
+import { format } from "../i18n/listingTranslations.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
+
+const PAGE_SIZE = 12;
+const FILTER_DELAY_MS = 350;
 
 const initialFilters = {
     query: "",
@@ -21,6 +29,30 @@ const initialFilters = {
     maxArea: "",
     sort: "newest",
 };
+
+// UI sort option -> backend sortBy / sortOrder
+const sortOptions = {
+    newest: { sortBy: "listedAt", sortOrder: "desc" },
+    "price-asc": { sortBy: "price", sortOrder: "asc" },
+    "price-desc": { sortBy: "price", sortOrder: "desc" },
+    "area-desc": { sortBy: "area", sortOrder: "desc" },
+};
+
+/** Builds the query string for GET /api/properties. Filtering, sorting and paging all happen on the server. */
+function buildQuery(filters, page) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const query = filters.query.trim();
+    if (query) params.set("search", query);
+    if (filters.zoning) params.set("zoning", filters.zoning);
+    if (filters.district) params.set("districtId", filters.district);
+    for (const key of ["minPrice", "maxPrice", "minArea", "maxArea"]) {
+        if (filters[key] !== "" && Number(filters[key]) >= 0) params.set(key, filters[key]);
+    }
+    const sort = sortOptions[filters.sort] ?? sortOptions.newest;
+    params.set("sortBy", sort.sortBy);
+    params.set("sortOrder", sort.sortOrder);
+    return params.toString();
+}
 
 const fieldClass =
     "mt-2 h-11 w-full rounded-xl border border-ink/10 bg-[#d9d5ce] px-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-ochre focus:ring-2 focus:ring-ochre/15";
@@ -36,130 +68,110 @@ function FilterField({ label, children }) {
 }
 
 function PropertiesPage() {
-    const [properties, setProperties] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [apiError, setApiError] = useState("");
+    const { t } = useI18n();
+    usePageTitle(t("listingsTitle"));
+    const [filters, setFilters] = useState(initialFilters);
+    const [appliedFilters, setAppliedFilters] = useState(initialFilters);
+    const [page, setPage] = useState(1);
+    const [districts, setDistricts] = useState([]);
+    const [result, setResult] = useState({ key: null, items: [], totalCount: 0, totalPages: 0, error: "" });
+
+    // Typing in the price / area / search boxes should not fire a request per keystroke.
+    useEffect(() => {
+        const timer = window.setTimeout(() => setAppliedFilters(filters), FILTER_DELAY_MS);
+        return () => window.clearTimeout(timer);
+    }, [filters]);
 
     useEffect(() => {
         let cancelled = false;
-
-        async function loadProperties() {
-            try {
-                const data = await apiRequest(
-                    "/properties?page=1&pageSize=12",
-                    { auth: false }
-                );
-
-                if (!cancelled) {
-                    setProperties(
-                        Array.isArray(data)
-                            ? data
-                            : data?.items ?? data?.Items ?? []
-                    );
+        apiRequest("/districts", { auth: false })
+            .then((items) => {
+                if (!cancelled && Array.isArray(items)) {
+                    setDistricts([...items].sort((a, b) => a.name.localeCompare(b.name, "tr")));
                 }
-            } catch (error) {
-                if (!cancelled) {
-                    setApiError(error.message || "Elanları yükləmək mümkün olmadı.");
-                }
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        loadProperties();
-
+            })
+            .catch(() => { /* the district filter simply stays empty */ });
         return () => {
             cancelled = true;
         };
     }, []);
 
-    const [filters, setFilters] = useState(initialFilters);
+    const requestKey = buildQuery(appliedFilters, page);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        apiRequest(`/properties?${requestKey}`, { auth: false })
+            .then((data) => {
+                if (cancelled) return;
+                setResult({
+                    key: requestKey,
+                    items: data?.items ?? [],
+                    totalCount: data?.totalCount ?? 0,
+                    totalPages: data?.totalPages ?? 0,
+                    error: "",
+                });
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                setResult({
+                    key: requestKey,
+                    items: [],
+                    totalCount: 0,
+                    totalPages: 0,
+                    error: error.message || "failed",
+                });
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [requestKey]);
+
+    const loading = result.key !== requestKey;
+    const apiError = result.error === "failed" ? t("listingsLoadError") : result.error;
+    const properties = result.items;
 
     const updateFilter = (key, value) => {
         setFilters((current) => ({ ...current, [key]: value }));
+        setPage(1);
     };
 
-    const filteredProperties = useMemo(() => {
-        const query = filters.query.trim().toLocaleLowerCase("tr-TR");
-        const minPrice =
-            filters.minPrice === "" ? null : Number(filters.minPrice);
-        const maxPrice =
-            filters.maxPrice === "" ? null : Number(filters.maxPrice);
-        const minArea =
-            filters.minArea === "" ? null : Number(filters.minArea);
-        const maxArea =
-            filters.maxArea === "" ? null : Number(filters.maxArea);
+    const resetFilters = () => {
+        setFilters(initialFilters);
+        setPage(1);
+    };
 
-        const matches = properties.filter((property) => {
-            const searchableText = [
-                property.title,
-                property.address,
-                property.district,
-                property.type,
-                property.zoning,
-                property.description,
-            ]
-                .join(" ")
-                .toLocaleLowerCase("tr-TR");
-
-            return (
-                (!query || searchableText.includes(query)) &&
-                (!filters.zoning || property.zoning === filters.zoning) &&
-                (!filters.district || property.district === filters.district) &&
-                (minPrice === null || property.price >= minPrice) &&
-                (maxPrice === null || property.price <= maxPrice) &&
-                (minArea === null || property.area >= minArea) &&
-                (maxArea === null || property.area <= maxArea)
-            );
-        });
-
-        return matches.sort((first, second) => {
-            if (filters.sort === "price-asc") {
-                return first.price - second.price;
-            }
-            if (filters.sort === "price-desc") {
-                return second.price - first.price;
-            }
-            if (filters.sort === "area-desc") {
-                return second.area - first.area;
-            }
-            return new Date(second.listedAt) - new Date(first.listedAt);
-        });
-    }, [filters, properties]);
+    const goToPage = (nextPage) => {
+        setPage(nextPage);
+        document.getElementById("property-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
 
     const activeFilterCount = Object.entries(filters).filter(
         ([key, value]) => key !== "sort" && value !== "",
     ).length;
-
-    const districts = [
-        ...new Set(properties.map((property) => property.district)),
-    ].sort((first, second) => first.localeCompare(second, "tr"));
 
     return (
         <div className="min-h-[70vh]">
             <section className="border-b border-ink/10 bg-[#cbc6bd]">
                 <Reveal className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
                     <span className="mb-3 block text-[11px] font-semibold tracking-[0.22em] text-ochre uppercase">
-                        Arsa Durağı portföyü
+                        {t("portfolioEyebrow")}
                     </span>
                     <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                         <div>
                             <h1 className="font-display text-4xl leading-tight font-medium tracking-[-0.025em] text-ink sm:text-5xl">
-                                Satılık arsa ve araziler
+                                {t("listingsTitle")}
                             </h1>
                             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-                                Bakü ve çevresindeki arsa ve tarım arazilerini
-                                konum, imar durumu, fiyat ve büyüklüğe göre
-                                filtreleyin.
+                                {t("listingsIntro")}
                             </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-3 text-sm text-muted">
                             <span className="grid size-10 place-items-center rounded-xl bg-[#b9b2a7] text-coal">
                                 <MapPin size={18} />
                             </span>
-                            Bakü ve çevresi
+                            {t("bakuArea")}
                         </div>
                     </div>
 
@@ -172,8 +184,8 @@ function PropertiesPage() {
                             onChange={(event) =>
                                 updateFilter("query", event.target.value)
                             }
-                            placeholder="Bölge, arsa adı veya imar durumu ara"
-                            aria-label="Arsalarda ara"
+                            placeholder={t("listingSearchPlaceholder")}
+                            aria-label={t("listingSearchAria")}
                         />
                     </label>
                 </Reveal>
@@ -191,7 +203,7 @@ function PropertiesPage() {
                                     size={18}
                                     className="text-ochre"
                                 />
-                                Arsa filtreleri
+                                {t("listingFilters")}
                             </h2>
                             {activeFilterCount > 0 && (
                                 <span className="grid size-6 place-items-center rounded-full bg-coal text-xs font-semibold text-white">
@@ -201,9 +213,9 @@ function PropertiesPage() {
                         </div>
 
                         <div className="mt-5 space-y-5">
-                            <FilterField label="İmar / arazi durumu">
+                            <FilterField label={t("filterZoning")}>
                                 <DropdownSelect
-                                    ariaLabel="İmar veya arazi durumuna göre filtrele"
+                                    ariaLabel={t("filterZoning")}
                                     value={filters.zoning}
                                     onChange={(value) =>
                                         updateFilter("zoning", value)
@@ -211,27 +223,27 @@ function PropertiesPage() {
                                     options={[
                                         {
                                             value: "",
-                                            label: "Tüm arazi türleri",
+                                            label: t("allZonings"),
                                         },
                                         {
-                                            value: "Konut imarlı",
-                                            label: "Konut imarlı",
+                                            value: "Residential",
+                                            label: t("zoning_Residential"),
                                         },
                                         {
-                                            value: "Tarım arazisi",
-                                            label: "Tarım arazisi",
+                                            value: "Agricultural",
+                                            label: t("zoning_Agricultural"),
                                         },
                                         {
-                                            value: "Yatırımlık arsa",
-                                            label: "Yatırımlık arsa",
+                                            value: "Investment",
+                                            label: t("zoning_Investment"),
                                         },
                                     ]}
                                 />
                             </FilterField>
 
-                            <FilterField label="Bölge">
+                            <FilterField label={t("filterDistrict")}>
                                 <DropdownSelect
-                                    ariaLabel="Bölgeye göre filtrele"
+                                    ariaLabel={t("filterDistrict")}
                                     value={filters.district}
                                     onChange={(value) =>
                                         updateFilter("district", value)
@@ -239,11 +251,11 @@ function PropertiesPage() {
                                     options={[
                                         {
                                             value: "",
-                                            label: "Tüm bölgeler",
+                                            label: t("allDistricts"),
                                         },
                                         ...districts.map((district) => ({
-                                            value: district,
-                                            label: district,
+                                            value: String(district.id),
+                                            label: district.name,
                                         })),
                                     ]}
                                 />
@@ -251,7 +263,7 @@ function PropertiesPage() {
 
                             <div>
                                 <span className={labelClass}>
-                                    Fiyat aralığı (AZN)
+                                    {t("priceRange")}
                                 </span>
                                 <div className="mt-2 grid grid-cols-2 gap-2">
                                     <input
@@ -259,8 +271,8 @@ function PropertiesPage() {
                                         type="number"
                                         min="0"
                                         inputMode="numeric"
-                                        placeholder="En az"
-                                        aria-label="En düşük fiyat"
+                                        placeholder={t("minValue")}
+                                        aria-label={`${t("priceRange")} – ${t("minValue")}`}
                                         value={filters.minPrice}
                                         onChange={(event) =>
                                             updateFilter(
@@ -274,8 +286,8 @@ function PropertiesPage() {
                                         type="number"
                                         min="0"
                                         inputMode="numeric"
-                                        placeholder="En çok"
-                                        aria-label="En yüksek fiyat"
+                                        placeholder={t("maxValue")}
+                                        aria-label={`${t("priceRange")} – ${t("maxValue")}`}
                                         value={filters.maxPrice}
                                         onChange={(event) =>
                                             updateFilter(
@@ -288,15 +300,15 @@ function PropertiesPage() {
                             </div>
 
                             <div>
-                                <span className={labelClass}>Arazi alanı (m²)</span>
+                                <span className={labelClass}>{t("areaRange")}</span>
                                 <div className="mt-2 grid grid-cols-2 gap-2">
                                     <input
                                         className={fieldClass.replace("mt-2 ", "")}
                                         type="number"
                                         min="0"
                                         inputMode="numeric"
-                                        placeholder="En az"
-                                        aria-label="En küçük arazi alanı"
+                                        placeholder={t("minValue")}
+                                        aria-label={`${t("areaRange")} – ${t("minValue")}`}
                                         value={filters.minArea}
                                         onChange={(event) =>
                                             updateFilter(
@@ -310,8 +322,8 @@ function PropertiesPage() {
                                         type="number"
                                         min="0"
                                         inputMode="numeric"
-                                        placeholder="En çok"
-                                        aria-label="En büyük arazi alanı"
+                                        placeholder={t("maxValue")}
+                                        aria-label={`${t("areaRange")} – ${t("maxValue")}`}
                                         value={filters.maxArea}
                                         onChange={(event) =>
                                             updateFilter(
@@ -327,21 +339,21 @@ function PropertiesPage() {
                         <button
                             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-ink/10 px-4 py-3 text-sm font-semibold text-coal transition hover:bg-sand"
                             type="button"
-                            onClick={() => setFilters(initialFilters)}
+                            onClick={resetFilters}
                         >
                             <RotateCcw size={15} />
-                            Filtreleri temizle
+                            {t("clearFilters")}
                         </button>
                     </Reveal>
 
-                    <div className="min-w-0">
+                    <div id="property-results" className="min-w-0 scroll-mt-24">
                         <div className="mb-6 flex flex-col gap-4 border-b border-ink/10 pb-5 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <p className="font-semibold text-ink">
-                                    {filteredProperties.length} arsa bulundu
+                                    {loading ? t("searching") : format(t("resultsCount"), { count: result.totalCount })}
                                 </p>
                                 <p className="mt-1 text-xs text-muted">
-                                    Filtrelerinize uygun satılık araziler
+                                    {t("resultsHint")}
                                 </p>
                             </div>
                             <div className="flex w-full items-center gap-2 self-start sm:w-auto sm:self-auto">
@@ -353,34 +365,30 @@ function PropertiesPage() {
                                     className="sm:w-[245px]"
                                     variant="compact"
                                     value={filters.sort}
-                                    ariaLabel="Arsaları sıralama ölçütü"
+                                    ariaLabel={t("sortAria")}
                                     onChange={(value) =>
                                         updateFilter("sort", value)
                                     }
                                     options={[
                                         {
                                             value: "newest",
-                                            label: "En yeni",
-                                            description:
-                                                "Son eklenen ilanlar önce gösterilir",
+                                            label: t("sortNewest"),
+                                            description: t("sortNewestHint"),
                                         },
                                         {
                                             value: "price-asc",
-                                            label: "Fiyat: düşükten yükseğe",
-                                            description:
-                                                "En uygun fiyatlı arsalar önce",
+                                            label: t("sortPriceAsc"),
+                                            description: t("sortPriceAscHint"),
                                         },
                                         {
                                             value: "price-desc",
-                                            label: "Fiyat: yüksekten düşüğe",
-                                            description:
-                                                "En yüksek fiyatlı arsalar önce",
+                                            label: t("sortPriceDesc"),
+                                            description: t("sortPriceDescHint"),
                                         },
                                         {
                                             value: "area-desc",
-                                            label: "En geniş arazi",
-                                            description:
-                                                "Arazi büyüklüğüne göre sıralanır",
+                                            label: t("sortAreaDesc"),
+                                            description: t("sortAreaDescHint"),
                                         },
                                     ]}
                                 />
@@ -389,42 +397,71 @@ function PropertiesPage() {
 
                         {loading ? (
                             <div className="flex min-h-72 items-center justify-center text-sm text-muted">
-                                Elanlar yüklənir...
+                                {t("listingsLoading")}
                             </div>
                         ) : apiError ? (
                             <div className="flex min-h-72 items-center justify-center text-center text-sm text-red-600">
                                 {apiError}
                             </div>
-                        ) : filteredProperties.length > 0 ? (
-                            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                                {filteredProperties.map((property, index) => (
-                                    <Reveal
-                                        key={property.id}
-                                        className="h-full"
-                                        delay={(index % 6) * 70}
+                        ) : properties.length > 0 ? (
+                            <>
+                                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                                    {properties.map((property, index) => (
+                                        <Reveal
+                                            key={property.id}
+                                            className="h-full"
+                                            delay={(index % 6) * 70}
+                                        >
+                                            <PropertyCard property={property} />
+                                        </Reveal>
+                                    ))}
+                                </div>
+                                {result.totalPages > 1 && (
+                                    <nav
+                                        className="mt-10 flex items-center justify-center gap-3"
+                                        aria-label={t("pagesAria")}
                                     >
-                                        <PropertyCard property={property} />
-                                    </Reveal>
-                                ))}
-                            </div>
+                                        <button
+                                            className="inline-flex items-center gap-1 rounded-xl border border-ink/10 px-4 py-2.5 text-sm font-semibold text-coal transition hover:bg-sand disabled:pointer-events-none disabled:opacity-40"
+                                            type="button"
+                                            disabled={page <= 1}
+                                            onClick={() => goToPage(page - 1)}
+                                        >
+                                            <ChevronLeft size={16} />
+                                            {t("previousPage")}
+                                        </button>
+                                        <span className="text-sm text-muted">
+                                            {format(t("pageOf"), { page, total: result.totalPages })}
+                                        </span>
+                                        <button
+                                            className="inline-flex items-center gap-1 rounded-xl border border-ink/10 px-4 py-2.5 text-sm font-semibold text-coal transition hover:bg-sand disabled:pointer-events-none disabled:opacity-40"
+                                            type="button"
+                                            disabled={page >= result.totalPages}
+                                            onClick={() => goToPage(page + 1)}
+                                        >
+                                            {t("nextPage")}
+                                            <ChevronRight size={16} />
+                                        </button>
+                                    </nav>
+                                )}
+                            </>
                         ) : (
                             <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 text-center">
                                 <span className="grid size-12 place-items-center rounded-full bg-sand text-muted">
                                     <Search size={22} />
                                 </span>
                                 <h2 className="mt-4 text-lg font-semibold text-ink">
-                                    Uygun arsa bulunamadı
+                                    {t("noResultsTitle")}
                                 </h2>
                                 <p className="mt-2 max-w-sm text-sm leading-6 text-muted">
-                                    Arama kelimenizi veya filtrelerinizi
-                                    değiştirip tekrar deneyin.
+                                    {t("noResultsText")}
                                 </p>
                                 <button
                                     className="mt-5 rounded-xl bg-coal px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coal-dark"
                                     type="button"
-                                    onClick={() => setFilters(initialFilters)}
+                                    onClick={resetFilters}
                                 >
-                                    Tüm arsaları göster
+                                    {t("showAllListings")}
                                 </button>
                             </div>
                         )}

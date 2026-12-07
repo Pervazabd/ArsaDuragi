@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { aboutTranslations } from "./aboutTranslations.js";
 import { profileTranslations } from "./profileTranslations.js";
+import { listingTranslations } from "./listingTranslations.js";
 
 export const languages = [
     { value: "az", label: "Azərbaycanca", countryLabel: "Azərbaycan", flag: "🇦🇿", triggerLabel: "AZ" },
@@ -246,6 +247,10 @@ for (const language of languages) {
     Object.assign(
         dictionaries[language.value],
         aboutTranslations[language.value],
+    );
+    Object.assign(
+        dictionaries[language.value],
+        listingTranslations[language.value],
     );
 }
 

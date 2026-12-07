@@ -7,7 +7,6 @@ using ArsaDuragi.Domain.Entities;
 using ArsaDuragi.Domain.Enums;
 using ArsaDuragi.Persistence.Context;
 using ArsaDuragi.Persistence.Repositories;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -57,7 +56,6 @@ public sealed class TestEnv : IDisposable
     public FakeCurrentUser Current { get; } = new();
     public FakeStorage Storage { get; } = new();
     public FakeEmail Email { get; } = new();
-    public IMapper Mapper { get; }
     public PropertyDtoMapper DtoMapper { get; }
 
     public User Owner { get; private set; } = null!;
@@ -76,8 +74,7 @@ public sealed class TestEnv : IDisposable
             .Options;
         Db = new AppDbContext(options);
 
-        Mapper = new MapperConfiguration(c => c.AddProfile<MappingProfile>()).CreateMapper();
-        DtoMapper = new PropertyDtoMapper(Mapper, Storage);
+        DtoMapper = new PropertyDtoMapper(Storage);
         RequireApproval = requireApproval;
         AdminOnlyPosting = adminOnlyPosting;
         Seed();

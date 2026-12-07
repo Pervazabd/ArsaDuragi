@@ -93,6 +93,12 @@ Gmail qeydiyyat kodlarının və şifrə sıfırlama məktublarının göndəril
 
 Mühit dəyişənlərində `Email:Host` əvəzinə `Email__Host`, `Email:Password` əvəzinə `Email__Password` formatından istifadə edin. App Password-u User Secrets və ya serverin məxfi sazlamasında saxlayın. Sazlamadan sonra API-ni yenidən başladın.
 
+SMTP söndürüləndə (`Email:Enabled=false`) məktub göndərilmir. **Development** mühitində məktubun mətni (6 rəqəmli kod daxil) API loguna `E-mail not sent (SMTP disabled)` xəbərdarlığı ilə yazılır, beləliklə SMTP olmadan da qeydiyyatı yoxlamaq olar. Production-da kod loga yazılmır.
+
+### Reverse proxy (nginx, IIS, load balancer)
+
+API proxy arxasında işləyirsə `ForwardedHeaders:Enabled=true` təyin edin. Bu zaman giriş limitləri (`RateLimiting:AuthPermitLimit`) proxy-nin deyil, real müştərinin IP ünvanına görə hesablanır. Proxy eyni serverdə deyilsə, onun IP ünvanını `ForwardedHeaders:KnownProxies` siyahısına əlavə edin. Etibarlı proxy olmayan mənbədən gələn `X-Forwarded-For` başlığı nəzərə alınmır.
+
 ## 5. Test
 
 ```bash
@@ -348,7 +354,8 @@ Frontend-də qeydiyyat kodu `verificationToken` sahəsində mətn kimi göndəri
 
 ## 11. Bilinən məhdudiyyətlər
 
-- Qeydiyyat kodları API instansiyasının yaddaşında saxlanılır. Restart və ya başqa instansiyaya keçid zamanı istifadəçiyə yeni kod lazım ola bilər. Çoxinstansiyalı mühit üçün ortaq saxlama tətbiq edilməlidir.
-- Backend mesajları ingiliscədir. Elan etiketləri `PropertyLabels.cs` vasitəsilə frontend-in mövcud dilində qaytarılır.
+- Qeydiyyat və şifrə sıfırlama kodları `EmailVerificationCodes` cədvəlində (yalnız hash) saxlanılır, restartdan sonra da işləyir və birdəfəlikdir.
+- Profil səhifəsində e-poçt ünvanı dəyişdirilə bilməz (təsdiqlənmiş giriş ünvanıdır). Lazım olduqda admin `PUT /api/admin/users/{id}` ilə dəyişə bilər.
+- Backend mesajları ingiliscədir. `PropertyLabels.cs` türkcə etiketlər qaytarır, frontend isə etiketləri `typeCode`, `zoningCode` və s. kodlara görə seçilmiş dilə tərcümə edir.
 - `Mərdəkan` axtarışı məlumat bazasında `Merdakan` kimi saxlanan rayon adını tapmaya bilər. Rayon adını admin vasitəsilə düzəltmək olar.
 - `Verified` nişanı admin tərəfindən təsdiqlənmiş və demo olmayan elanı göstərir.

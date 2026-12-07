@@ -25,8 +25,9 @@ public sealed class DataSeeder
         "Merdakan", "Bilgah", "Sabuncu", "Hövsan", "Maştağa", "Nardaran", "Zabrat", "Pirşağı", "Ramana"
     };
 
+    // Unsplash photos may be used freely (Unsplash License). The old Google thumbnail link was neither stable nor licensed.
     private const string ReferenceLandImage =
-        "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ1PjYayqh6d0JVx4GTAPtP7sKohx8EzgaOtrmf5bNhc1jlbKzARLpxhH2J&s=10";
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=85";
     private const string Img1 = "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=85";
     private const string Img2 = "https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=1200&q=85";
     private const string Img3 = "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=85";
@@ -167,7 +168,11 @@ public sealed class DataSeeder
 
     private async Task SeedDemoListingsAsync(CancellationToken ct)
     {
-        if (await _db.PropertyAds.IgnoreQueryFilters().AnyAsync(p => p.IsDemo, ct)) return;
+        if (await _db.PropertyAds.IgnoreQueryFilters().AnyAsync(p => p.IsDemo, ct))
+        {
+            await ReplaceRetiredDemoImagesAsync(ct);
+            return;
+        }
 
         var owner = await _users.FindByEmailAsync(DemoOwnerEmail);
         if (owner is null)
@@ -216,5 +221,16 @@ public sealed class DataSeeder
 
         await _db.SaveChangesAsync(ct);
         _logger.LogInformation("Seeded {Count} demo listings.", DemoListings.Length);
+    }
+
+    /// <summary>Databases seeded before the image change still point at the old Google thumbnail; fix them once.</summary>
+    private async Task ReplaceRetiredDemoImagesAsync(CancellationToken ct)
+    {
+        const string retiredPrefix = "https://encrypted-tbn0.gstatic.com/";
+        var images = await _db.PropertyImages.Where(i => i.ObjectKey == null && i.ImageUrl.StartsWith(retiredPrefix)).ToListAsync(ct);
+        if (images.Count == 0) return;
+
+        foreach (var image in images) image.ImageUrl = ReferenceLandImage;
+        await _db.SaveChangesAsync(ct);
     }
 }

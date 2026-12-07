@@ -36,7 +36,7 @@ public class FavoriteRepository : IFavoriteRepository
         var items = await query
             .Include(f => f.PropertyAd).ThenInclude(p => p.City)
             .Include(f => f.PropertyAd).ThenInclude(p => p.District)
-            .Include(f => f.PropertyAd).ThenInclude(p => p.Images)
+            .Include(f => f.PropertyAd).ThenInclude(p => p.Images.Where(i => i.IsMain))
             .OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync(ct);
