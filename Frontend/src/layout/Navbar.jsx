@@ -222,13 +222,15 @@ function Navbar() {
     useEffect(() => {
         if (!menuOpen) return;
 
-        const previousOverflow =
-            document.body.style.overflow;
+        // The page scrolls on <html> (index.css sets overflow-y: scroll there), so that is what must be locked;
+        // scrollbar-gutter: stable keeps the scrollbar's space, so nothing shifts while the menu is open.
+        const root = document.documentElement;
+        const previousOverflow = root.style.overflow;
 
-        document.body.style.overflow = "hidden";
+        root.style.overflow = "hidden";
 
         return () => {
-            document.body.style.overflow = previousOverflow;
+            root.style.overflow = previousOverflow;
         };
     }, [menuOpen]);
 
@@ -340,6 +342,8 @@ function Navbar() {
                     w-full overflow-visible
                 "
             >
+                {/* Only the look changes on scroll, never the height: the header is sticky (part of the
+                    page flow), so a height change would push the whole page up and down. */}
                 <nav
                     aria-label={t("explore")}
                     className={`
@@ -349,10 +353,11 @@ function Navbar() {
                         border-b border-white/10
                         px-3 sm:gap-4 sm:px-8
                         xl:px-12 2xl:px-16
-                        transition-all duration-500
+                        h-[74px] lg:h-[84px]
+                        transition-[background-color,box-shadow] duration-500
                         ${scrolled
-                            ? "h-[66px] bg-[#111310]/95 shadow-2xl shadow-black/20 backdrop-blur-2xl lg:h-[70px]"
-                            : "h-[74px] bg-[#171a16] shadow-lg shadow-black/10 lg:h-[84px]"
+                            ? "bg-[#111310]/95 shadow-2xl shadow-black/20 backdrop-blur-2xl"
+                            : "bg-[#171a16] shadow-lg shadow-black/10"
                         }
                     `}
                 >

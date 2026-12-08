@@ -1,20 +1,26 @@
 import { useEffect, useState } from "react";
 import {
     ArrowLeft,
+    CalendarDays,
     Check,
     ChevronLeft,
     ChevronRight,
+    ExternalLink,
     ImageOff,
     LandPlot,
     MapPin,
+    Maximize2,
     Route,
     Ruler,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { formatPrice } from "../utils/format.js";
+import { formatPrice, timeAgo } from "../utils/format.js";
+import { exactPoint, mapQuery } from "../utils/location.js";
 import { apiRequest } from "../services/api.js";
 import Reveal from "../components/Reveal.jsx";
 import FavoriteButton from "../components/FavoriteButton.jsx";
+import PhotoLightbox from "../components/PhotoLightbox.jsx";
+import PropertyCard from "../components/PropertyCard.jsx";
 import { siteInfo } from "../data/siteInfo.js";
 import { useI18n } from "../i18n/i18nCore.js";
 import { format, propertyLabels } from "../i18n/listingTranslations.js";
@@ -30,6 +36,7 @@ function photosOf(property) {
 function Gallery({ property, t }) {
     const photos = photosOf(property);
     const [current, setCurrent] = useState(0);
+    const [fullScreen, setFullScreen] = useState(false);
     const index = Math.min(current, Math.max(photos.length - 1, 0));
     const count = photos.length;
 
@@ -39,13 +46,23 @@ function Gallery({ property, t }) {
         <div>
             <div className="relative aspect-[1.35] overflow-hidden bg-sand">
                 {count ? (
-                    <img
-                        key={photos[index]}
-                        className="size-full object-cover"
-                        src={photos[index]}
-                        alt={format(t("photoAlt"), { title: property.title, index: index + 1 })}
-                        fetchPriority={index === 0 ? "high" : "auto"}
-                    />
+                    <button
+                        type="button"
+                        onClick={() => setFullScreen(true)}
+                        aria-label={t("openGallery")}
+                        className="group/photo block size-full cursor-zoom-in"
+                    >
+                        <img
+                            key={photos[index]}
+                            className="size-full object-cover"
+                            src={photos[index]}
+                            alt={format(t("photoAlt"), { title: property.title, index: index + 1 })}
+                            fetchPriority={index === 0 ? "high" : "auto"}
+                        />
+                        <span className="absolute bottom-4 left-4 grid size-10 place-items-center rounded-full bg-black/55 text-white opacity-80 transition group-hover/photo:opacity-100">
+                            <Maximize2 size={17} aria-hidden="true" />
+                        </span>
+                    </button>
                 ) : (
                     <div className="grid size-full place-items-center text-muted">
                         <ImageOff size={40} aria-hidden="true" />
@@ -100,13 +117,114 @@ function Gallery({ property, t }) {
                     ))}
                 </div>
             )}
+
+            {fullScreen && count > 0 && (
+                <PhotoLightbox
+                    photos={photos}
+                    index={index}
+                    onIndexChange={setCurrent}
+                    onClose={() => setFullScreen(false)}
+                    labels={{
+                        dialog: format(t("galleryDialog"), { title: property.title }),
+                        close: t("closeGallery"),
+                        previous: t("previousPhoto"),
+                        next: t("nextPhoto"),
+                        photo: (photoIndex) => format(t("photoAlt"), { title: property.title, index: photoIndex + 1 }),
+                    }}
+                />
+            )}
         </div>
+    );
+}
+
+/** The exact point when the admin entered coordinates, otherwise an approximate area found by the address. */
+function LocationSection({ property, t }) {
+    const address = mapQuery(property);
+    const point = exactPoint(property);
+    const target = point ?? address;
+    if (!target) return null;
+
+    const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(target)}&z=${point ? 16 : 13}&output=embed`;
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`;
+
+    return (
+        <section className="mt-10 overflow-hidden rounded-2xl border border-ink/10 bg-surface">
+            <div className="flex flex-wrap items-end justify-between gap-3 p-5 sm:p-6">
+                <div>
+                    <h2 className="font-display text-3xl font-medium text-ink">{t("locationTitle")}</h2>
+                    <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+                        <MapPin size={16} className="shrink-0 text-ochre" />
+                        {address || target}
+                    </p>
+                </div>
+                <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-ink/15 px-4 py-2.5 text-sm font-semibold text-coal transition hover:bg-sand"
+                >
+                    {t("openInMaps")}
+                    <ExternalLink size={15} />
+                </a>
+            </div>
+            <iframe
+                title={format(t("mapFrameTitle"), { title: property.title })}
+                src={embedUrl}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="block h-[320px] w-full border-0 sm:h-[400px]"
+            />
+            {!point && <p className="px-5 py-3 text-xs text-muted sm:px-6">{t("locationHint")}</p>}
+        </section>
+    );
+}
+
+/** Up to three other active listings from the same district (hidden when there are none). */
+function SimilarListings({ property, t }) {
+    const [result, setResult] = useState({ id: null, items: [] });
+
+    useEffect(() => {
+        let cancelled = false;
+        const params = new URLSearchParams({
+            districtId: String(property.districtId),
+            pageSize: "4",
+            sortBy: "listedAt",
+            sortOrder: "desc",
+        });
+
+        apiRequest(`/properties?${params}`, { auth: false })
+            .then((data) => {
+                if (cancelled) return;
+                const items = (data?.items ?? []).filter((item) => item.id !== property.id).slice(0, 3);
+                setResult({ id: property.id, items });
+            })
+            .catch(() => {
+                if (!cancelled) setResult({ id: property.id, items: [] });
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [property.id, property.districtId]);
+
+    const items = result.id === property.id ? result.items : [];
+    if (items.length === 0) return null;
+
+    return (
+        <section className="mt-14">
+            <h2 className="font-display text-3xl font-medium text-ink sm:text-4xl">{t("similarListings")}</h2>
+            <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((item) => (
+                    <PropertyCard key={item.id} property={item} />
+                ))}
+            </div>
+        </section>
     );
 }
 
 function PropertyDetailsPage() {
     const { id } = useParams();
-    const { t } = useI18n();
+    const { t, language } = useI18n();
     const [result, setResult] = useState({ id: null, property: null, error: "" });
 
     useEffect(() => {
@@ -163,6 +281,7 @@ function PropertyDetailsPage() {
     }
 
     const labels = propertyLabels(t, property);
+    const listedWhen = timeAgo(property.listedAt ?? property.createdAt, language);
 
     return (
         <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
@@ -212,6 +331,16 @@ function PropertyDetailsPage() {
                     <h1 className="mt-3 font-display text-3xl leading-tight font-medium text-ink sm:text-4xl">
                         {property.title}
                     </h1>
+
+                    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-muted">
+                        <span>{format(t("listingNumber"), { id: property.id })}</span>
+                        {listedWhen && (
+                            <span className="inline-flex items-center gap-1.5">
+                                <CalendarDays size={13} className="text-ochre" aria-hidden="true" />
+                                {format(t("listedOn"), { when: listedWhen })}
+                            </span>
+                        )}
+                    </p>
 
                     <p className="mt-4 flex items-center gap-2 text-sm text-muted">
                         <MapPin size={17} className="shrink-0 text-ochre" />
@@ -270,6 +399,9 @@ function PropertyDetailsPage() {
                     </a>
                 </Reveal>
             </div>
+
+            <LocationSection property={property} t={t} />
+            <SimilarListings property={property} t={t} />
         </article>
     );
 }

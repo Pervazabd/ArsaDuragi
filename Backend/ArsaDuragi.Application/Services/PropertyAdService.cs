@@ -310,6 +310,8 @@ public sealed class PropertyAdService : IPropertyAdService
         property.RoadAccess = dto.RoadAccess;
         property.RoadDistanceMeters = PropertyLabels.RequiresDistance(dto.RoadAccess) ? dto.RoadDistanceMeters : null;
         property.Utilities = PropertyLabels.ToFlags(dto.Utilities);
+        property.Latitude = dto.Latitude is null || dto.Longitude is null ? null : Math.Round(dto.Latitude.Value, 6);
+        property.Longitude = dto.Latitude is null || dto.Longitude is null ? null : Math.Round(dto.Longitude.Value, 6);
         property.CityId = dto.CityId;
         property.DistrictId = dto.DistrictId;
     }

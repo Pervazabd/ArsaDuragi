@@ -394,7 +394,7 @@ function Products() {
                             <Reveal
                                 key={property.id}
                                 className="h-full"
-                                delay={(index % 6) * 80}
+                                delay={(index % 3) * 50}
                             >
                                 <PropertyCard property={property} />
                             </Reveal>

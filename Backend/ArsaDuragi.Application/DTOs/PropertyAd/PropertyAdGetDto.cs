@@ -15,6 +15,10 @@ public class PropertyAdGetDto : PropertyAdListDto
     public string RoadAccessCode { get; set; } = string.Empty;
     public int? RoadDistanceMeters { get; set; }
 
+    /// <summary>Exact location, or null when only the address is known.</summary>
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+
     /// <summary>Display labels, e.g. ["Elektrik", "Su"]. The details page maps over this array.</summary>
     public List<string> Utilities { get; set; } = new();
     public List<string> UtilityCodes { get; set; } = new();

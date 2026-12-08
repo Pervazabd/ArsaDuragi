@@ -410,7 +410,7 @@ export default function ProfilePage() {
                 @keyframes profileFadeUp {
                     from {
                         opacity: 0;
-                        transform: translateY(24px);
+                        transform: translateY(10px);
                     }
                     to {
                         opacity: 1;
@@ -421,11 +421,11 @@ export default function ProfilePage() {
                 @keyframes profileFadeRight {
                     from {
                         opacity: 0;
-                        transform: translateX(-24px);
+                        transform: translateY(10px);
                     }
                     to {
                         opacity: 1;
-                        transform: translateX(0);
+                        transform: translateY(0);
                     }
                 }
 
@@ -450,12 +450,12 @@ export default function ProfilePage() {
                 }
 
                 .profile-fade-up {
-                    animation: profileFadeUp .65s
+                    animation: profileFadeUp .45s
                     cubic-bezier(.22,1,.36,1) both;
                 }
 
                 .profile-fade-right {
-                    animation: profileFadeRight .7s
+                    animation: profileFadeRight .45s
                     cubic-bezier(.22,1,.36,1) both;
                 }
 
@@ -464,7 +464,7 @@ export default function ProfilePage() {
                 }
 
                 .profile-floating {
-                    animation: profileFloat 5s ease-in-out infinite;
+                    animation: none; /* the endless floating was removed: calmer page */
                 }
 
                 .profile-modal::backdrop {
