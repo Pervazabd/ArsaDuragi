@@ -14,9 +14,11 @@ public class ImageStorageTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "arsa-tests-" + Guid.NewGuid().ToString("N"));
     private readonly LocalFileStorageService _storage;
 
-    private static readonly byte[] Jpeg = { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1 };
-    private static readonly byte[] Png = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
-    private static readonly byte[] Webp = { (byte)'R', (byte)'I', (byte)'F', (byte)'F', 1, 0, 0, 0, (byte)'W', (byte)'E', (byte)'B', (byte)'P' };
+    private static readonly byte[] Jpeg = TestImages.Jpeg();
+    private static readonly byte[] Png = TestImages.Png();
+    private static readonly byte[] Webp = TestImages.Webp();
+
+    private string DiskPath(string objectKey) => Path.Combine(_root, "wwwroot", "uploads", objectKey.Replace('/', Path.DirectorySeparatorChar));
 
     public ImageStorageTests()
     {
@@ -27,18 +29,37 @@ public class ImageStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task Valid_jpeg_png_and_webp_are_stored_under_a_generated_name()
+    public async Task Valid_jpeg_png_and_webp_are_stored_as_webp_in_two_sizes_under_a_generated_name()
     {
-        foreach (var (name, bytes, ext) in new[] { ("photo.jpg", Jpeg, ".jpg"), ("photo.png", Png, ".png"), ("photo.webp", Webp, ".webp") })
+        foreach (var (name, bytes) in new[] { ("photo.jpg", Jpeg), ("photo.png", Png), ("photo.webp", Webp) })
         {
             var result = await _storage.SaveImageAsync(new MemoryStream(bytes), name, "properties/7");
 
-            Assert.StartsWith("properties/7/", result.ObjectKey);
-            Assert.EndsWith(ext, result.ObjectKey);
+            Assert.Matches(@"^properties/7/[a-f0-9]{32}-full\.webp$", result.ObjectKey);
             Assert.DoesNotContain("photo", result.ObjectKey); // the client's file name is never used
             Assert.StartsWith("/uploads/properties/7/", result.Url);
-            Assert.True(File.Exists(Path.Combine(_root, "wwwroot", "uploads", result.ObjectKey.Replace('/', Path.DirectorySeparatorChar))));
+            Assert.True(File.Exists(DiskPath(result.ObjectKey)));
+            Assert.True(File.Exists(DiskPath(ImageVariants.ThumbnailOf(result.ObjectKey)!)));
         }
+    }
+
+    [Fact]
+    public async Task Big_photos_are_shrunk_and_small_ones_are_not_enlarged()
+    {
+        var big = await _storage.SaveImageAsync(new MemoryStream(TestImages.Jpeg(3000, 1500)), "big.jpg", "properties/7");
+        Assert.Equal((1920, 960), TestImages.SizeOf(await File.ReadAllBytesAsync(DiskPath(big.ObjectKey))));
+        Assert.Equal((720, 360), TestImages.SizeOf(await File.ReadAllBytesAsync(DiskPath(ImageVariants.ThumbnailOf(big.ObjectKey)!))));
+
+        var small = await _storage.SaveImageAsync(new MemoryStream(TestImages.Png(300, 200)), "small.png", "properties/7");
+        Assert.Equal((300, 200), TestImages.SizeOf(await File.ReadAllBytesAsync(DiskPath(small.ObjectKey))));
+    }
+
+    [Fact]
+    public async Task A_file_with_an_image_header_but_broken_content_is_rejected()
+    {
+        var broken = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 2, 3, 4, 5 };
+
+        await Assert.ThrowsAsync<BadRequestException>(() => _storage.SaveImageAsync(new MemoryStream(broken), "x.jpg", "properties/7"));
     }
 
     [Fact]
@@ -101,11 +122,13 @@ public class ImageStorageTests : IDisposable
     public async Task Delete_removes_file_and_ignores_tampered_keys()
     {
         var saved = await _storage.SaveImageAsync(new MemoryStream(Jpeg), "a.jpg", "properties/9");
-        var path = Path.Combine(_root, "wwwroot", "uploads", saved.ObjectKey.Replace('/', Path.DirectorySeparatorChar));
+        var path = DiskPath(saved.ObjectKey);
+        var thumbnail = DiskPath(ImageVariants.ThumbnailOf(saved.ObjectKey)!);
         Assert.True(File.Exists(path));
 
         await _storage.DeleteAsync(saved.ObjectKey);
         Assert.False(File.Exists(path));
+        Assert.False(File.Exists(thumbnail));
 
         await _storage.DeleteAsync("../../../../etc/passwd"); // must not throw and must not touch anything outside the root
         await _storage.DeleteAsync(null);

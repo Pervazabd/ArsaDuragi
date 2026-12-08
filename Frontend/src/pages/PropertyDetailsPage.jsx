@@ -33,8 +33,15 @@ function photosOf(property) {
     return property.image ? [property.image] : [];
 }
 
+/** Small copies for the thumbnail strip (the big photo when there is no small one). */
+function thumbnailsOf(property, photos) {
+    const images = (property.images ?? []).filter((image) => image.url);
+    return photos.map((url, index) => images[index]?.thumbnailUrl || url);
+}
+
 function Gallery({ property, t }) {
     const photos = photosOf(property);
+    const thumbnails = thumbnailsOf(property, photos);
     const [current, setCurrent] = useState(0);
     const [fullScreen, setFullScreen] = useState(false);
     const index = Math.min(current, Math.max(photos.length - 1, 0));
@@ -112,7 +119,7 @@ function Gallery({ property, t }) {
                             aria-current={photoIndex === index}
                             className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition ${photoIndex === index ? "border-ochre" : "border-transparent opacity-70 hover:opacity-100"}`}
                         >
-                            <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                            <img src={thumbnails[photoIndex]} alt="" loading="lazy" className="size-full object-cover" />
                         </button>
                     ))}
                 </div>

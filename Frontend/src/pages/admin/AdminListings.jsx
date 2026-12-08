@@ -408,7 +408,7 @@ export default function AdminListings() {
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                     {images.map((image, index) => (
                                         <div key={image.id} className={`group relative overflow-hidden rounded-xl border-2 ${image.isMain ? "border-amber-500" : "border-transparent"}`}>
-                                            <img src={image.url} alt="" className="aspect-[4/3] w-full object-cover" />
+                                            <img src={image.thumbnailUrl || image.url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
                                             {image.isMain && <span className="absolute top-2 left-2 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-white">{L("Kapak")}</span>}
                                             {!image.isMain && (
                                                 <div className="absolute bottom-2 left-2 flex gap-1">

@@ -9,9 +9,9 @@ using Microsoft.Extensions.Options;
 namespace ArsaDuragi.Infrastructure.FileStorage;
 
 /// <summary>
-/// Stores images on local disk under wwwroot/uploads/properties/{propertyId}/{random-guid}.{ext}.
-/// Security rules: the uploaded file NAME is never used; the extension comes from the detected file signature;
-/// size is enforced while streaming; the final path is verified to stay inside the upload root.
+/// Stores images on local disk under wwwroot/uploads/properties/{propertyId}/{random-guid}-full.webp (+ -thumb.webp).
+/// Security rules: the uploaded file NAME is never used; the real file signature is checked; size is enforced while
+/// reading; the photo is re-encoded (nothing but the picture survives); paths are verified to stay inside the root.
 /// </summary>
 public sealed class LocalFileStorageService : IFileStorageService
 {
@@ -40,45 +40,25 @@ public sealed class LocalFileStorageService : IFileStorageService
         if (!SafeFolder.IsMatch(cleanFolder))
             throw new ArgumentException("Unsafe storage folder.", nameof(folder));
 
-        // 2) check the real file signature (first bytes), not the name
-        var header = new byte[ImageFileValidator.HeaderLength];
-        var read = await ReadFullyAsync(content, header, ct);
-        if (read == 0)
-            throw new BadRequestException("The uploaded file is empty.");
+        // 2) real file signature, size limit, then resize + re-encode as WebP (large + thumbnail)
+        var image = await ImageUpload.ReadOptimizedAsync(content, originalFileName, ct);
 
-        if (!ImageFileValidator.TryGetExtension(header.AsSpan(0, read), out var detectedExtension))
-            throw new BadRequestException("The file is not a valid JPEG, PNG or WebP image.");
-
-        if (ImageFileValidator.NormalizeExtension(claimedExtension) != detectedExtension)
-            throw new BadRequestException("The file content does not match its extension.");
-
-        // 3) store under a server-generated name
-        var objectKey = $"{cleanFolder}/{Guid.NewGuid():N}{detectedExtension}";
+        // 3) store under server-generated names
+        var id = Guid.NewGuid().ToString("N");
+        var objectKey = $"{cleanFolder}/{id}{ImageVariants.FullSuffix}";
         var fullPath = ResolvePath(objectKey);
+        var thumbnailPath = ResolvePath(ImageVariants.ThumbnailOf(objectKey)!);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
         try
         {
-            await using (var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-            {
-                await fs.WriteAsync(header.AsMemory(0, read), ct);
-                long total = read;
-
-                var buffer = new byte[81920];
-                int n;
-                while ((n = await content.ReadAsync(buffer.AsMemory(), ct)) > 0)
-                {
-                    total += n;
-                    if (total > UploadLimits.MaxFileSizeBytes)
-                        throw new BadRequestException($"Image is too large. Maximum size is {UploadLimits.MaxFileSizeBytes / (1024 * 1024)} MB.");
-
-                    await fs.WriteAsync(buffer.AsMemory(0, n), ct);
-                }
-            }
+            await File.WriteAllBytesAsync(fullPath, image.Full, ct);
+            await File.WriteAllBytesAsync(thumbnailPath, image.Thumbnail, ct);
         }
         catch
         {
-            TryDelete(fullPath); // never keep a half-written or oversized file
+            TryDelete(fullPath); // never keep half of an upload
+            TryDelete(thumbnailPath);
             throw;
         }
 
@@ -94,6 +74,8 @@ public sealed class LocalFileStorageService : IFileStorageService
         catch (InvalidOperationException) { return Task.CompletedTask; } // a tampered key is ignored, never followed
 
         TryDelete(fullPath);
+        if (ImageVariants.ThumbnailOf(objectKey) is { } thumbnailKey)
+            TryDelete(ResolvePath(thumbnailKey));
 
         // remove the per-listing folder when it became empty
         var dir = Path.GetDirectoryName(fullPath);
@@ -137,17 +119,5 @@ public sealed class LocalFileStorageService : IFileStorageService
         try { if (File.Exists(path)) File.Delete(path); }
         catch (IOException) { /* best effort */ }
         catch (UnauthorizedAccessException) { /* best effort */ }
-    }
-
-    private static async Task<int> ReadFullyAsync(Stream stream, byte[] buffer, CancellationToken ct)
-    {
-        var total = 0;
-        while (total < buffer.Length)
-        {
-            var n = await stream.ReadAsync(buffer.AsMemory(total), ct);
-            if (n == 0) break;
-            total += n;
-        }
-        return total;
     }
 }

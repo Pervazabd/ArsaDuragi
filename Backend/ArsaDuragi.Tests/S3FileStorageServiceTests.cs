@@ -10,7 +10,7 @@ namespace ArsaDuragi.Tests;
 
 public class S3FileStorageServiceTests
 {
-    private static readonly byte[] Png = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 1, 2, 3 };
+    private static readonly byte[] Png = TestImages.Png();
 
     private static readonly S3StorageOptions Options = new()
     {
@@ -26,21 +26,25 @@ public class S3FileStorageServiceTests
     private S3FileStorageService Service() => new(Options, _s3.Object, NullLogger<S3FileStorageService>.Instance);
 
     [Fact]
-    public async Task Saves_a_real_image_under_a_generated_name_and_returns_its_public_url()
+    public async Task Saves_a_real_image_as_webp_in_two_sizes_and_returns_the_large_one()
     {
-        PutObjectRequest? sent = null;
+        var sent = new List<PutObjectRequest>();
         _s3.Setup(s => s.PutObjectAsync(It.IsAny<PutObjectRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<PutObjectRequest, CancellationToken>((request, _) => sent = request)
+            .Callback<PutObjectRequest, CancellationToken>((request, _) => sent.Add(request))
             .ReturnsAsync(new PutObjectResponse());
 
         var result = await Service().SaveImageAsync(new MemoryStream(Png), "Holiday Photo.png", "properties/7");
 
-        Assert.NotNull(sent);
-        Assert.Equal("photos", sent!.BucketName);
-        Assert.Equal("image/png", sent.ContentType);
-        Assert.Matches(@"^properties/7/[a-f0-9]{32}\.png$", sent.Key);
-        Assert.Equal(sent.Key, result.ObjectKey);
-        Assert.Equal($"https://pub-test.r2.dev/{sent.Key}", result.Url);
+        Assert.Equal(2, sent.Count);
+        Assert.All(sent, request =>
+        {
+            Assert.Equal("photos", request.BucketName);
+            Assert.Equal("image/webp", request.ContentType);
+        });
+        Assert.Matches(@"^properties/7/[a-f0-9]{32}-full\.webp$", sent[0].Key);
+        Assert.Equal(sent[0].Key.Replace("-full.webp", "-thumb.webp"), sent[1].Key);
+        Assert.Equal(sent[0].Key, result.ObjectKey);
+        Assert.Equal($"https://pub-test.r2.dev/{sent[0].Key}", result.Url);
     }
 
     [Fact]
@@ -58,6 +62,17 @@ public class S3FileStorageServiceTests
         await Service().DeleteAsync("properties/7/" + new string('a', 32) + ".png");
 
         _s3.Verify(s => s.DeleteObjectAsync("photos", "properties/7/" + new string('a', 32) + ".png", It.IsAny<CancellationToken>()), Times.Once);
+        _s3.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Deleting_an_optimized_photo_also_deletes_its_thumbnail()
+    {
+        var key = "properties/7/" + new string('b', 32) + "-full.webp";
+        await Service().DeleteAsync(key);
+
+        _s3.Verify(s => s.DeleteObjectAsync("photos", key, It.IsAny<CancellationToken>()), Times.Once);
+        _s3.Verify(s => s.DeleteObjectAsync("photos", key.Replace("-full.webp", "-thumb.webp"), It.IsAny<CancellationToken>()), Times.Once);
         _s3.VerifyNoOtherCalls();
     }
 

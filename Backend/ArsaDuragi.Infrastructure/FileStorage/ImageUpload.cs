@@ -40,6 +40,13 @@ public static class ImageUpload
         return (bytes, detectedExtension);
     }
 
+    /// <summary>All upload checks, then the two optimized WebP copies (see ImageOptimizer).</summary>
+    public static async Task<OptimizedImage> ReadOptimizedAsync(Stream content, string? fileName, CancellationToken ct)
+    {
+        var (bytes, _) = await ReadValidatedAsync(content, fileName, ct);
+        return await ImageOptimizer.OptimizeAsync(bytes, ct);
+    }
+
     public static string ContentType(string extension) => extension switch
     {
         ".png" => "image/png",
