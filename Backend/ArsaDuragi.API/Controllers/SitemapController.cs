@@ -14,7 +14,7 @@ namespace ArsaDuragi.API.Controllers;
 [ApiController]
 public class SitemapController : ControllerBase
 {
-    private static readonly string[] StaticPages = { "/", "/properties", "/about", "/contact" };
+    private static readonly string[] StaticPages = { "/", "/properties", "/about", "/contact", "/privacy" };
 
     private readonly IPropertyAdRepository _properties;
     private readonly IConfiguration _configuration;

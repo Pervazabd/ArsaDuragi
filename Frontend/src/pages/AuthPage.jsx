@@ -441,6 +441,12 @@ function AuthPage({ mode }) {
                     t={t}
                 />
                 <SubmitButton busy={busy} t={t}>{t("authSubmitRegister")}</SubmitButton>
+                <p className="text-center text-xs leading-5 text-[#6d6964]">
+                    {t("authPrivacyNotice")}{" "}
+                    <Link to="/privacy" target="_blank" className="font-semibold text-[#9a794f] underline underline-offset-2">
+                        {t("authPrivacyLink")}
+                    </Link>
+                </p>
             </form>
         ),
 
