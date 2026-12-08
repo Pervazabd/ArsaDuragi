@@ -338,9 +338,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -F "files=@foto1.jpg" -F "files=@
 
 ## 8. Şəkil yükləmə təhlükəsizliyi
 
-`LocalFileStorageService` icazəli uzantıları (`.jpg`, `.jpeg`, `.png`, `.webp`), fayl imzasını və 5 MB ölçü həddini yoxlayır. Fayl adı serverdə `{guid}.{uzantı}` formatında yaradılır. Fayl yolu `wwwroot/uploads` qovluğu daxilində qalır. Statik fayllar `X-Content-Type-Options: nosniff` başlığı ilə verilir. Yazma uğursuz olduqda yarımçıq fayl silinir.
+Hər iki yaddaş (`LocalFileStorageService` və R2 üçün `S3FileStorageService`) icazəli uzantıları (`.jpg`, `.jpeg`, `.png`, `.webp`), fayl imzasını və 5 MB ölçü həddini yoxlayır. Sonra şəkil `ImageOptimizer` ilə açılır, telefon şəkillərinin fırlanması düzəldilir, EXIF məlumatı (GPS daxil) silinir və iki WebP faylı yaradılır: `{guid}-full.webp` (ən çox 1920 px, qalereya) və `{guid}-thumb.webp` (ən çox 720 px, kartlar). Açıla bilməyən və ya 100 meqapikseldən böyük şəkil `400` ilə rədd edilir. Bu yolla 5 MB-lıq telefon şəkli təxminən 200–400 KB olur; köhnə yüklənmiş şəkillər olduğu kimi qalır (onların kiçik variantı yoxdur). Fayl yolu `wwwroot/uploads` qovluğu daxilində qalır. Statik fayllar `X-Content-Type-Options: nosniff` başlığı ilə verilir. Yazma uğursuz olduqda yarımçıq fayl silinir.
 
-DB-də nisbi URL (`/uploads/properties/{propertyId}/{guid}.jpg`) və `ObjectKey` saxlanılır. API cavabında mütləq URL `FileStorage:PublicBaseUrl` və ya cari HTTP sorğusu əsasında qurulur.
+DB-də böyük variantın URL-i (`/uploads/properties/{propertyId}/{guid}-full.webp`) və `ObjectKey` saxlanılır; kiçik variant adından tapılır (`ImageVariants`), API cavabında `thumbnailUrl` kimi verilir, siyahı kartlarındakı `image` isə kiçik varianta işarə edir. API cavabında mütləq URL `FileStorage:PublicBaseUrl` və ya cari HTTP sorğusu əsasında qurulur.
 
 ## 9. Frontend inteqrasiyası
 

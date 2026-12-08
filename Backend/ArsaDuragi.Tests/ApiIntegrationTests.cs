@@ -98,7 +98,7 @@ internal sealed class TestEmailService : IEmailService
 
 public class ApiIntegrationTests : IClassFixture<ApiFactory>
 {
-    private static readonly byte[] Jpeg = { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 2, 3, 4, 5 };
+    private static readonly byte[] Jpeg = TestImages.Jpeg();
     private readonly ApiFactory _factory;
 
     public ApiIntegrationTests(ApiFactory factory) => _factory = factory;
@@ -615,7 +615,7 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         fake.Add(new ByteArrayContent("<script>alert(1)</script>"u8.ToArray()), "files", "evil.jpg");
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync($"/api/properties/{created.Id}/images", fake)).StatusCode);
 
-        // a real (minimal) JPEG
+        // a real (small) JPEG
         var good = new MultipartFormDataContent();
         var file = new ByteArrayContent(Jpeg);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
@@ -631,7 +631,9 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         // the stored file is served as a static file with the anti-sniffing header
         var served = await Anonymous().GetAsync(new Uri(images[0].Url).AbsolutePath);
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
-        Assert.Equal("image/jpeg", served.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("image/webp", served.Content.Headers.ContentType?.MediaType); // uploads are re-encoded as WebP
+        Assert.EndsWith("-thumb.webp", images[0].ThumbnailUrl);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().GetAsync(new Uri(images[0].ThumbnailUrl).AbsolutePath)).StatusCode);
         Assert.Contains("nosniff", served.Headers.GetValues("X-Content-Type-Options"));
 
         // a second image can be moved in front of the first (the main image still comes first in the gallery)

@@ -17,7 +17,7 @@ namespace ArsaDuragi.Infrastructure.FileStorage;
 public sealed class S3FileStorageService : IFileStorageService, IDisposable
 {
     private static readonly Regex SafeFolder = new("^[a-z0-9]+(/[a-z0-9_-]+)*$", RegexOptions.Compiled);
-    private static readonly Regex SafeKey = new("^[a-z0-9]+(/[a-z0-9_-]+)*/[a-f0-9]{32}\\.(jpg|png|webp)$", RegexOptions.Compiled);
+    private static readonly Regex SafeKey = new("^[a-z0-9]+(/[a-z0-9_-]+)*/[a-f0-9]{32}(-full|-thumb)?\\.(jpg|png|webp)$", RegexOptions.Compiled);
 
     private readonly S3StorageOptions _options;
     private readonly IAmazonS3 _s3;
@@ -55,28 +55,50 @@ public sealed class S3FileStorageService : IFileStorageService, IDisposable
         if (!SafeFolder.IsMatch(cleanFolder))
             throw new ArgumentException("Unsafe storage folder.", nameof(folder));
 
-        var (bytes, extension) = await ImageUpload.ReadValidatedAsync(content, originalFileName, ct);
-        var key = $"{cleanFolder}/{Guid.NewGuid():N}{extension}";
+        var image = await ImageUpload.ReadOptimizedAsync(content, originalFileName, ct);
+        var key = $"{cleanFolder}/{Guid.NewGuid():N}{ImageVariants.FullSuffix}";
+        var thumbnailKey = ImageVariants.ThumbnailOf(key)!;
 
+        await PutAsync(key, image.Full, ct);
+        try
+        {
+            await PutAsync(thumbnailKey, image.Thumbnail, ct);
+        }
+        catch
+        {
+            await DeleteAsync(key, CancellationToken.None); // never keep half of an upload
+            throw;
+        }
+
+        return new StoredFileResult(key, $"{_options.PublicBaseUrl.TrimEnd('/')}/{key}");
+    }
+
+    private async Task PutAsync(string key, byte[] bytes, CancellationToken ct)
+    {
         using var body = new MemoryStream(bytes);
         await _s3.PutObjectAsync(new PutObjectRequest
         {
             BucketName = _options.BucketName,
             Key = key,
             InputStream = body,
-            ContentType = ImageUpload.ContentType(extension),
+            ContentType = "image/webp",
             Headers = { CacheControl = "public, max-age=31536000, immutable" },
             DisablePayloadSigning = true,
             DisableDefaultChecksumValidation = true
         }, ct);
-
-        return new StoredFileResult(key, $"{_options.PublicBaseUrl.TrimEnd('/')}/{key}");
     }
 
     public async Task DeleteAsync(string? objectKey, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(objectKey) || !SafeKey.IsMatch(objectKey)) return; // a tampered key is ignored
 
+        await DeleteOneAsync(objectKey, ct);
+        if (ImageVariants.ThumbnailOf(objectKey) is { } thumbnailKey)
+            await DeleteOneAsync(thumbnailKey, ct);
+    }
+
+    private async Task DeleteOneAsync(string objectKey, CancellationToken ct)
+    {
         try
         {
             await _s3.DeleteObjectAsync(_options.BucketName, objectKey, ct);
