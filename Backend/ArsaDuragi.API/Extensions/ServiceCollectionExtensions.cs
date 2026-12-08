@@ -21,6 +21,7 @@ public static class ServiceCollectionExtensions
 {
     public const string CorsPolicy = "Frontend";
     public const string AuthRateLimitPolicy = "auth";
+    public const string ContactRateLimitPolicy = "contact";
 
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
@@ -153,6 +154,7 @@ public static class ServiceCollectionExtensions
     private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)
     {
         var permitLimit = configuration.GetValue<int?>("RateLimiting:AuthPermitLimit") ?? 10;
+        var contactPermitLimit = configuration.GetValue<int?>("RateLimiting:ContactPermitLimit") ?? 5;
 
         services.AddRateLimiter(options =>
         {
@@ -164,6 +166,17 @@ public static class ServiceCollectionExtensions
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            // The contact form has its own budget, so sending messages never uses up the visitor's login attempts.
+            options.AddPolicy(ContactRateLimitPolicy, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = contactPermitLimit,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));

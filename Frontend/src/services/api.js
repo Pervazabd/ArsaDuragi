@@ -98,16 +98,38 @@ function createApiError(response, result) {
   );
 }
 
-async function refreshAccessToken() {
+/** A refused refresh (bad, expired or reused token) ends the session; a network or server error does not. */
+function isAuthFailure(error) {
+  return error instanceof ApiError && [400, 401, 403].includes(error.status);
+}
+
+/**
+ * Tabs share one refresh-token cookie. Two tabs refreshing at once would send the same token twice, and the API
+ * treats a reused token as theft. The Web Locks API lets only one tab refresh at a time; the others then pick up
+ * the new access token it stored. (Browsers without it simply run the task.)
+ */
+function withRefreshLock(task) {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    return navigator.locks.request("arsaDuragi.refresh", task);
+  }
+  return task();
+}
+
+async function refreshAccessToken(staleToken) {
   if (refreshPromise) {
     return refreshPromise;
   }
 
-  refreshPromise = (async () => {
+  refreshPromise = withRefreshLock(async () => {
     const session = getSession();
 
     if (!session) {
       throw new ApiError("Your session has expired. Please log in again.", 401);
+    }
+
+    // Another tab may have refreshed while this one was waiting for the lock: use its token.
+    if (session.accessToken && session.accessToken !== staleToken && !tokenExpiresSoon(session.accessToken)) {
+      return session.accessToken;
     }
 
     try {
@@ -135,12 +157,15 @@ async function refreshAccessToken() {
 
       return updatedSession.accessToken;
     } catch (error) {
-      clearSession();
+      // Offline or a server hiccup: keep the session, the next request simply tries again.
+      if (isAuthFailure(error)) {
+        clearSession();
+      }
       throw error;
-    } finally {
-      refreshPromise = null;
     }
-  })();
+  }).finally(() => {
+    refreshPromise = null;
+  });
 
   return refreshPromise;
 }
@@ -202,7 +227,7 @@ export async function apiRequest(path, options = {}) {
   // An expired access token would only earn a 401 (a red error in the console) before being refreshed:
   // refresh first instead. Parallel requests share the one refresh (refreshPromise).
   if (originalToken && retry && !isRefreshEndpoint && !isLogoutEndpoint && tokenExpiresSoon(originalToken)) {
-    originalToken = await refreshAccessToken();
+    originalToken = await refreshAccessToken(originalToken);
   }
 
   let response = await sendRequest(path, fetchOptions, originalToken);
@@ -221,7 +246,7 @@ export async function apiRequest(path, options = {}) {
     if (currentSession?.accessToken !== originalToken) {
       newToken = currentSession?.accessToken;
     } else {
-      newToken = await refreshAccessToken();
+      newToken = await refreshAccessToken(originalToken);
     }
 
     if (newToken) {

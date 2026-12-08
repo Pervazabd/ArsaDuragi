@@ -1,4 +1,5 @@
 using ArsaDuragi.Application.DTOs.Auth;
+using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -42,9 +43,11 @@ public class AuthController : ApiControllerBase
         {
             return Success(Deliver(await _auth.RefreshAsync(request, ct)), "Token refreshed successfully");
         }
-        catch
+        catch (UnauthorizedException)
         {
-            ClearCookie(); // a dead cookie must not be retried forever
+            // A dead cookie must not be retried forever. Other errors (database down, timeouts) keep the cookie.
+            // Browser tabs never race here: the frontend refreshes under a cross-tab lock (navigator.locks).
+            ClearCookie();
             throw;
         }
     }

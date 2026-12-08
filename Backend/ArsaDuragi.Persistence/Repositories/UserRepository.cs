@@ -19,6 +19,16 @@ public class UserRepository : IUserRepository
     public Task<User?> FindByEmailAsync(string email, CancellationToken ct = default)
         => _userManager.FindByEmailAsync(email);
 
+    public Task<bool> GmailTwinExistsAsync(string email, string? exceptUserId = null, CancellationToken ct = default)
+    {
+        var key = GmailAddress.CanonicalKey(email);
+        return _userManager.Users.AnyAsync(u =>
+            u.NormalizedEmail != null &&
+            u.NormalizedEmail.EndsWith("@GMAIL.COM") &&
+            u.NormalizedEmail.Replace(".", "") == key &&
+            (exceptUserId == null || u.Id != exceptUserId), ct);
+    }
+
     public async Task<IdentityOperationResult> CreateAsync(User user, string password)
     {
         var result = await _userManager.CreateAsync(user, password);
@@ -86,7 +96,7 @@ public class UserRepository : IUserRepository
 
     public async Task<PagedResult<User>> GetPagedAsync(string? search, int page, int pageSize, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Clamp(page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var deletedSuffix = "@" + DeletedUsers.EmailDomain;

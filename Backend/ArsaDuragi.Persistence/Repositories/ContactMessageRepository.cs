@@ -22,7 +22,7 @@ public class ContactMessageRepository : IContactMessageRepository
 
     public async Task<PagedResult<ContactMessage>> GetPagedAsync(bool unreadOnly, int page, int pageSize, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Clamp(page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = _db.ContactMessages.AsNoTracking();

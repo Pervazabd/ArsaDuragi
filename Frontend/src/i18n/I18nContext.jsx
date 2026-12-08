@@ -260,12 +260,21 @@ for (const language of languages) {
 
 export function I18nProvider({ children }) {
     const [language, setLanguageState] = useState(() => {
-        const saved = localStorage.getItem("arsaDuragi_language");
+        let saved = null;
+        try {
+            saved = localStorage.getItem("arsaDuragi_language");
+        } catch {
+            // storage blocked (privacy settings): fall back to the default language
+        }
         return languages.some((item) => item.value === saved) ? saved : "tr";
     });
 
     useEffect(() => {
-        localStorage.setItem("arsaDuragi_language", language);
+        try {
+            localStorage.setItem("arsaDuragi_language", language);
+        } catch {
+            // the choice then lasts only for this visit
+        }
         document.documentElement.lang = language;
     }, [language]);
 

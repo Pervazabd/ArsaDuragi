@@ -155,7 +155,7 @@ Aşağıdakı `202` və `204` auth cavablarının gövdəsi boşdur. Token sorğ
 
 | Metod | URL | Giriş | Qeyd |
 |---|---|---|---|
-| POST | `/api/auth/register/request-verification` | açıq | `202` qəbul edildi, `400` etibarsız ünvan və ya başqa domen |
+| POST | `/api/auth/register/request-verification` | açıq | `202` qəbul edildi, `400` etibarsız ünvan, başqa domen və ya `+` ləqəbi, `503` e-poçt göndərilə bilmədi (SMTP) |
 | POST | `/api/auth/register` | açıq | `201` hesab yaradıldı, `400` etibarsız kod, `409` e-poçt təkrarı |
 | POST | `/api/auth/forgot-password` | açıq | `202` sorğu qəbul edildi |
 | POST | `/api/auth/reset-password` | açıq | `204` şifrə yeniləndi, `400` etibarsız sorğu |

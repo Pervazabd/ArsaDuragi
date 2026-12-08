@@ -93,14 +93,14 @@ public sealed class UserService : IUserService
 
         if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
             throw new BadRequestException("This is already your e-mail address.");
-        if (await _users.FindByEmailAsync(newEmail, ct) is not null)
+        if (await _users.FindByEmailAsync(newEmail, ct) is not null || await _users.GmailTwinExistsAsync(newEmail, id, ct))
             throw new ConflictException("Email is already used by another account.");
 
         var code = await _codes.CreateAsync(VerificationPurpose.EmailChange, EmailChangeSubject(id, newEmail), ct);
         if (code is null)
             throw new BadRequestException("A code was sent less than a minute ago. Please wait before asking again.");
 
-        await _email.SendAsync(newEmail, "ArsaDuragi e-poçt dəyişikliyi kodu",
+        await _email.SendRequiredAsync(newEmail, "ArsaDuragi e-poçt dəyişikliyi kodu",
             EmailContent.Code("ArsaDuragi hesabınızın e-poçt ünvanını bu ünvana dəyişmək üçün sorğu aldıq.", code), ct);
     }
 
@@ -115,7 +115,7 @@ public sealed class UserService : IUserService
             throw new BadRequestException("Invalid or expired verification code.");
 
         var existing = await _users.FindByEmailAsync(newEmail, ct);
-        if (existing is not null && existing.Id != user.Id)
+        if ((existing is not null && existing.Id != user.Id) || await _users.GmailTwinExistsAsync(newEmail, user.Id, ct))
             throw new ConflictException("Email is already used by another account.");
 
         var oldEmail = user.Email;

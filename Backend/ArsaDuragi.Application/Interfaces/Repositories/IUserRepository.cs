@@ -8,6 +8,9 @@ public interface IUserRepository
     Task<User?> FindByIdAsync(string id, CancellationToken ct = default);
     Task<User?> FindByEmailAsync(string email, CancellationToken ct = default);
 
+    /// <summary>True when another account uses the same Gmail mailbox written with different dots (a.b@ vs ab@).</summary>
+    Task<bool> GmailTwinExistsAsync(string email, string? exceptUserId = null, CancellationToken ct = default);
+
     Task<IdentityOperationResult> CreateAsync(User user, string password);
     Task AddToRoleAsync(User user, string role);
     Task<IList<string>> GetRolesAsync(User user);

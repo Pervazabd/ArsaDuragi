@@ -13,6 +13,7 @@ export default function AdminLayout() {
     const hasSession = Boolean(session);
     // The roles saved at login can be stale (e.g. the admin role was removed since), so ask the server once.
     const [serverCheck, setServerCheck] = useState("pending");
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         if (!hasSession) return undefined;
@@ -24,17 +25,39 @@ export default function AdminLayout() {
                 updateStoredProfile(me);
                 setServerCheck(hasAdminRole(me?.roles) ? "admin" : "denied");
             })
-            .catch(() => {
-                if (active) setServerCheck("denied");
+            .catch((error) => {
+                if (!active) return;
+                // Only a real "no" from the API sends the user away; a network or server error can be retried.
+                setServerCheck(error?.status === 401 || error?.status === 403 ? "denied" : "error");
             });
 
         return () => {
             active = false;
         };
-    }, [hasSession]);
+    }, [hasSession, attempt]);
 
     if (!session || !hasAdminRole(session.roles) || serverCheck === "denied") {
         return <Navigate to="/login" replace state={{ from: "/admin" }} />;
+    }
+
+    if (serverCheck === "error") {
+        return (
+            <div className="grid min-h-screen place-items-center bg-[#f4f5f1] px-5 text-center text-sm text-slate-600">
+                <div>
+                    <p>{L("Yetki kontrol edilemedi. Bağlantınızı kontrol edip tekrar deneyin.")}</p>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setServerCheck("pending");
+                            setAttempt((value) => value + 1);
+                        }}
+                        className="mt-4 rounded-xl bg-[#252920] px-4 py-2.5 font-semibold text-white"
+                    >
+                        {L("Tekrar dene")}
+                    </button>
+                </div>
+            </div>
+        );
     }
 
     if (serverCheck === "pending") {
