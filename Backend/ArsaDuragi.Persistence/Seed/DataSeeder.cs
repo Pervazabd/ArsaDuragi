@@ -124,8 +124,13 @@ public sealed class DataSeeder
 
     private async Task SeedAdminAsync()
     {
-        var email = _config["Seed:AdminEmail"] ?? "arsaduragi1@gmail.com";
+        var email = _config["Seed:AdminEmail"];
         var password = _config["Seed:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            _logger.LogWarning("Seed:AdminEmail is not configured: no administrator account is checked or created.");
+            return;
+        }
 
         var admin = await _users.FindByEmailAsync(email);
         if (admin is null)

@@ -26,7 +26,7 @@ public class FavoriteRepository : IFavoriteRepository
 
     public async Task<PagedResult<Favorite>> GetByUserAsync(string userId, int page, int pageSize, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Clamp(page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         var query = _db.Favorites.AsNoTracking()

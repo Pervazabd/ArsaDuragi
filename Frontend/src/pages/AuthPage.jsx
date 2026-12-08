@@ -35,7 +35,7 @@ import PasswordStrength from "../components/auth/PasswordStrength.jsx";
 import { isStrongPassword } from "../utils/passwordRules.js";
 
 const RESEND_SECONDS = 60;
-const GMAIL = /^[^@\s]+@gmail\.com$/i;
+const GMAIL = /^[^@\s+]+@gmail\.com$/i; // no "+" aliases: the API refuses them
 
 const fieldClassName =
     "h-12 w-full rounded-xl border border-[#e8e5df] bg-[#fbfaf8] pl-11 pr-4 text-sm text-[#292725] outline-none transition duration-200 placeholder:text-[#aaa59d] hover:border-[#d9d3c8] focus:border-[#b99561] focus:bg-white focus:ring-4 focus:ring-[#b99561]/10";
@@ -118,6 +118,8 @@ function SubmitButton({ busy, children, t }) {
 function errorKey(error) {
     const text = String(error?.message ?? "").toLowerCase();
     if (error?.status === 429) return "authTooManyRequests";
+    if (error?.status === 503) return "authEmailUnavailable";
+    if (text.includes("'+' alias")) return "authNoPlusAlias";
     if (text.includes("verification code") || text.includes("reset code") || text.includes("six digits")) return "authInvalidCode";
     if (text.includes("invalid email or password")) return "authInvalidLogin";
     if (text.includes("already exists")) return "authEmailTaken";

@@ -14,7 +14,7 @@ public class ContactController : ApiControllerBase
     public ContactController(IContactService contact) => _contact = contact;
 
     [HttpPost]
-    [EnableRateLimiting("auth")] // same per-IP limit as login: slows down spam
+    [EnableRateLimiting(ArsaDuragi.API.Extensions.ServiceCollectionExtensions.ContactRateLimitPolicy)] // per-IP limit against spam
     public async Task<IActionResult> Submit([FromBody] ContactMessageCreateDto dto, CancellationToken ct)
     {
         await _contact.SubmitAsync(dto, ct);

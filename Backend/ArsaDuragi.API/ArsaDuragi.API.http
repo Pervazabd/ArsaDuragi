@@ -13,12 +13,18 @@
 
 @baseUrl = http://localhost:5080
 @run = 1
-@adminEmail = admin@arsaduragi.local
+@adminEmail = arsaduragi1@gmail.com
 @adminPassword = Admin12345
 @pwd = Passw0rd1
-@email1 = musteri1-{{run}}@test.az
-@email2 = musteri2-{{run}}@test.az
-@email3 = musteri3-{{run}}@test.az
+# Qeydiyyat yalnız @gmail.com ünvanı və e-poçtla gələn 6 rəqəmli kodla olur ('+' ləqəbi qəbul olunmur).
+# Development rejimində SMTP söndürülübsə, kod API-nin konsol loguna yazılır ("E-mail not sent (SMTP disabled)").
+# Hər "request-verification" sorğusundan sonra logdakı kodu aşağıdakı @codeN dəyərinə yazın.
+@email1 = musteri1run{{run}}@gmail.com
+@email2 = musteri2run{{run}}@gmail.com
+@email3 = musteri3run{{run}}@gmail.com
+@code1 = 000000
+@code2 = 000000
+@code3 = 000000
 
 @adminToken = {{adminLogin.response.body.$.data.accessToken}}
 @adminId = {{adminLogin.response.body.$.data.userId}}
@@ -55,6 +61,15 @@ GET {{baseUrl}}/api/properties
 ########################################################################
 # 1. Autentifikasiya
 
+### 1.0  Müştəri 1 üçün təsdiq kodu (kodu logdan @code1-ə yazın)
+# EXPECT: 202
+POST {{baseUrl}}/api/auth/register/request-verification
+Content-Type: application/json
+
+{
+  "email": "{{email1}}"
+}
+
 ### 1.1  Müştəri 1 qeydiyyatı
 # EXPECT: 201; roles=["User"]; accessToken və refreshToken var
 # @name reg1
@@ -66,11 +81,12 @@ Content-Type: application/json
   "email": "{{email1}}",
   "phoneNumber": "+994501234567",
   "password": "{{pwd}}",
-  "confirmPassword": "{{pwd}}"
+  "confirmPassword": "{{pwd}}",
+  "verificationToken": "{{code1}}"
 }
 
-### 1.2  Eyni e-poçt təkrar qeydiyyat
-# EXPECT: 409
+### 1.2  Eyni e-poçt təkrar qeydiyyat (kod artıq istifadə olunub)
+# EXPECT: 400
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
@@ -78,7 +94,8 @@ Content-Type: application/json
   "fullName": "T\u0259krar",
   "email": "{{email1}}",
   "password": "{{pwd}}",
-  "confirmPassword": "{{pwd}}"
+  "confirmPassword": "{{pwd}}",
+  "verificationToken": "{{code1}}"
 }
 
 ### 1.3  Zəif şifrə + uyğun gəlməyən təsdiq
@@ -88,7 +105,7 @@ Content-Type: application/json
 
 {
   "fullName": "X",
-  "email": "zeif-{{run}}@test.az",
+  "email": "zeif{{run}}@gmail.com",
   "password": "abc",
   "confirmPassword": "xyz"
 }
@@ -161,6 +178,15 @@ GET {{baseUrl}}/api/users/me
 GET {{baseUrl}}/api/users/me
 Authorization: Bearer {{adminToken}}x
 
+### 1.11b  Müştəri 2 üçün təsdiq kodu (kodu logdan @code2-yə yazın)
+# EXPECT: 202
+POST {{baseUrl}}/api/auth/register/request-verification
+Content-Type: application/json
+
+{
+  "email": "{{email2}}"
+}
+
 ### 1.12  Müştəri 2 qeydiyyatı (refresh testi üçün)
 # EXPECT: 201
 # @name reg2
@@ -171,7 +197,8 @@ Content-Type: application/json
   "fullName": "Müştəri İki",
   "email": "{{email2}}",
   "password": "{{pwd}}",
-  "confirmPassword": "{{pwd}}"
+  "confirmPassword": "{{pwd}}",
+  "verificationToken": "{{code2}}"
 }
 
 ### 1.13  Refresh token ilə yeni cüt
@@ -231,6 +258,15 @@ Content-Type: application/json
   "refreshToken": "{{login2.response.body.$.data.refreshToken}}"
 }
 
+### 1.18b  Müştəri 3 üçün təsdiq kodu (kodu logdan @code3-ə yazın)
+# EXPECT: 202
+POST {{baseUrl}}/api/auth/register/request-verification
+Content-Type: application/json
+
+{
+  "email": "{{email3}}"
+}
+
 ### 1.19  Müştəri 3 qeydiyyatı (bloklama testi üçün)
 # EXPECT: 201
 # @name reg3
@@ -241,7 +277,8 @@ Content-Type: application/json
   "fullName": "Müştəri Üç",
   "email": "{{email3}}",
   "password": "{{pwd}}",
-  "confirmPassword": "{{pwd}}"
+  "confirmPassword": "{{pwd}}",
+  "verificationToken": "{{code3}}"
 }
 
 ########################################################################
@@ -1427,16 +1464,25 @@ GET http://localhost:5080/api/cities
 GET http://localhost:5080/api/districts?cityId=1
 
 
-### Yeni istifadəçi qeydiyyatı
+### Yeni istifadəçi üçün təsdiq kodu (kod API logunda görünür)
+POST http://localhost:5080/api/auth/register/request-verification
+Content-Type: application/json
+
+{
+  "email": "testuser2026@gmail.com"
+}
+
+### Yeni istifadəçi qeydiyyatı (verificationToken: logdakı 6 rəqəmli kod)
 POST http://localhost:5080/api/auth/register
 Content-Type: application/json
 
 {
   "fullName": "Test User",
-  "email": "testuser2026@example.com",
+  "email": "testuser2026@gmail.com",
   "phoneNumber": "0501234567",
   "password": "Test12345",
-  "confirmPassword": "Test12345"
+  "confirmPassword": "Test12345",
+  "verificationToken": "000000"
 }
 
 ### İstifadəçi login
@@ -1444,7 +1490,7 @@ POST http://localhost:5080/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "testuser2026@example.com",
+  "email": "testuser2026@gmail.com",
   "password": "Test12345"
 }
 

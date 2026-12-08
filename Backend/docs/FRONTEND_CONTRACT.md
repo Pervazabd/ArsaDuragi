@@ -68,7 +68,7 @@ description, verified, utilities, terrain, roadAccess`. (`investment` yalnız k�
 | `confirmPassword` | `confirmPassword` |
 | `token` | `verificationToken` (6 rəqəmli mətn) |
 
-1. `POST /api/auth/register/request-verification` endpoint-inə `{ "email": "user@gmail.com" }` göndərin. Sorğu yalnız `@gmail.com` ünvanları üçün qəbul edilir.
+1. `POST /api/auth/register/request-verification` endpoint-inə `{ "email": "user@gmail.com" }` göndərin. Sorğu yalnız `@gmail.com` ünvanları üçün qəbul edilir (`+` ləqəbi olmadan; nöqtələri fərqli yazılmış eyni Gmail qutusu ikinci hesab aça bilməz). E-poçt göndərilə bilməsə (SMTP qurulmayıb və ya işləmir) `503` qaytarılır: istifadəçiyə "kod göndərilə bilmədi, sonra yenidən cəhd edin" göstərin.
 2. `202 Accepted` cavabı gələndə qeydiyyat sahələrini və **Gmail təsdiq kodu** sahəsini göstərin. `202` cavabının gövdəsi boşdur. Məktubun çatması SMTP sazlamasından asılıdır.
 3. Məktubdakı 6 rəqəmli kodu `POST /api/auth/register` sorğusundakı `verificationToken` sahəsinə mətn kimi yazın. Məsələn, `"verificationToken": "012345"`. Dırnaqlar əvvəlindəki sıfırı qoruyur.
 4. Uğurlu qeydiyyat `201 Created` və `AuthResponseDto` qaytarır. Etibarsız və ya vaxtı keçmiş kod `400`, etibarlı kodla eyni ünvanın təkrar qeydiyyatı `409` qaytarır.

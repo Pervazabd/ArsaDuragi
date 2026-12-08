@@ -103,7 +103,8 @@ public sealed class PropertyImageService : IPropertyImageService
 
         if (image.IsMain)
         {
-            var next = property.Images.OrderBy(i => i.Id).FirstOrDefault();
+            // the photo the admin put first in the gallery order becomes the new main photo
+            var next = property.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).FirstOrDefault();
             if (next is not null) next.IsMain = true;
         }
 

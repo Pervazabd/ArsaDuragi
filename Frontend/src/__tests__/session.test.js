@@ -72,4 +72,29 @@ describe("expired access tokens", () => {
         expect(calls.filter((call) => call.auth === `Bearer ${expired}`)).toHaveLength(0);
         expect(getSession().accessToken).toBe(fresh);
     });
+
+    it("keeps the session when the refresh fails because of the network", async () => {
+        const { apiRequest } = await import("../services/api.js");
+        const expired = jwt(Math.floor(Date.now() / 1000) - 60);
+        saveSession({ userId: "u1", fullName: "Ada", email: "ada@gmail.com", roles: ["User"], accessToken: expired });
+
+        globalThis.fetch = async () => {
+            throw new TypeError("Failed to fetch");
+        };
+
+        await expect(apiRequest("/favorites/ids")).rejects.toThrow("Failed to fetch");
+        expect(getSession()?.accessToken).toBe(expired);
+    });
+
+    it("ends the session when the API refuses the refresh token", async () => {
+        const { apiRequest } = await import("../services/api.js");
+        const expired = jwt(Math.floor(Date.now() / 1000) - 60);
+        saveSession({ userId: "u1", fullName: "Ada", email: "ada@gmail.com", roles: ["User"], accessToken: expired });
+
+        globalThis.fetch = async () => new Response(JSON.stringify({ success: false, message: "Invalid refresh token." }),
+            { status: 401, headers: { "Content-Type": "application/json" } });
+
+        await expect(apiRequest("/favorites/ids")).rejects.toThrow("Invalid refresh token.");
+        expect(getSession()).toBeNull();
+    });
 });

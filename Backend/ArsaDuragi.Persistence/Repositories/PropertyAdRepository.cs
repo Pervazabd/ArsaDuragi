@@ -16,7 +16,7 @@ public class PropertyAdRepository : IPropertyAdRepository
     public async Task<PagedResult<PropertyAd>> SearchAsync(PropertyAdSearchCriteria criteria, CancellationToken ct = default)
     {
         var f = criteria.Filter;
-        var page = Math.Max(1, f.Page);
+        var page = Math.Clamp(f.Page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         var pageSize = Math.Clamp(f.PageSize, 1, 50);
 
         // AsNoTracking: this is a read-only query, so EF skips change-tracking work.

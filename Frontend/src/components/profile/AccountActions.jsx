@@ -5,7 +5,7 @@ import { format } from "../../i18n/listingTranslations.js";
 import SpamHint from "../SpamHint.jsx";
 
 const RESEND_SECONDS = 60;
-const GMAIL = /^[^@\s]+@gmail\.com$/i;
+const GMAIL = /^[^@\s+]+@gmail\.com$/i; // no "+" aliases: the API refuses them
 
 const inputClass =
     "h-12 w-full rounded-xl border border-[#e4e8e1] bg-[#f8f9f6] px-4 text-sm text-[#243b30] outline-none transition focus:border-[#a58b60] focus:bg-white focus:ring-4 focus:ring-[#a58b60]/10";

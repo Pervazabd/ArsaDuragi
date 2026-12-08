@@ -24,8 +24,12 @@ public class DistrictRepository : IDistrictRepository
         return (track ? query : query.AsNoTracking()).FirstOrDefaultAsync(d => d.Id == id, ct);
     }
 
+    /// <summary>Case-insensitive on every database (PostgreSQL compares text case-sensitively).</summary>
     public Task<bool> NameExistsAsync(int cityId, string name, int? excludeId = null, CancellationToken ct = default)
-        => _db.Districts.AnyAsync(d => d.CityId == cityId && d.Name == name && (excludeId == null || d.Id != excludeId), ct);
+    {
+        var lowered = name.ToLower();
+        return _db.Districts.AnyAsync(d => d.CityId == cityId && d.Name.ToLower() == lowered && (excludeId == null || d.Id != excludeId), ct);
+    }
 
     public Task<bool> HasPropertiesAsync(int districtId, CancellationToken ct = default)
         => _db.PropertyAds.IgnoreQueryFilters().AnyAsync(p => p.DistrictId == districtId, ct);

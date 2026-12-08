@@ -70,7 +70,7 @@ export default function AdminLocations() {
     };
 
     const remove = async (item) => {
-        if (!window.confirm(`"${item.name}" silinsin mi?`)) return;
+        if (!window.confirm(L('"{name}" silinsin mi?', { name: item.name }))) return;
         try {
             await apiRequest(`/${tab === "cities" ? "cities" : "districts"}/${item.id}`, { method: "DELETE" });
             load();
@@ -89,7 +89,7 @@ export default function AdminLocations() {
                     <h1 className="mt-2 text-3xl font-bold">{L("Şehir ve İlçeler")}</h1>
                 </div>
                 <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#252920] px-4 py-3 text-sm font-semibold text-white">
-                    <Plus size={17} /> Yeni {tab === "cities" ? L("Şehir") : L("İlçe")}
+                    <Plus size={17} /> {tab === "cities" ? L("Yeni Şehir") : L("Yeni İlçe")}
                 </button>
             </div>
 

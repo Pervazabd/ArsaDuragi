@@ -10,7 +10,14 @@ function Layout() {
     useEffect(() => {
         if (hash) {
             window.requestAnimationFrame(() => {
-                document.querySelector(hash)?.scrollIntoView({
+                // getElementById, not querySelector: a hash such as "#1abc" is not a valid CSS selector and would throw.
+                let id = hash.slice(1);
+                try {
+                    id = decodeURIComponent(id);
+                } catch {
+                    // keep the raw value
+                }
+                document.getElementById(id)?.scrollIntoView({
                     behavior: "smooth",
                     block: "start",
                 });

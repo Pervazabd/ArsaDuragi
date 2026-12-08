@@ -80,14 +80,14 @@ public sealed class AuthService : IAuthService
     EmailRequestDto dto, CancellationToken ct = default)
     {
         var email = NormalizeGmail(dto.Email);
-        if (await _users.FindByEmailAsync(email, ct) is not null)
+        if (await _users.FindByEmailAsync(email, ct) is not null || await _users.GmailTwinExistsAsync(email, null, ct))
             return;
 
         var code = await _codes.CreateAsync(VerificationPurpose.Registration, email, ct);
         if (code is null)
             return;
 
-        await _email.SendAsync(
+        await _email.SendRequiredAsync(
             email,
             "ArsaDuragi qeydiyyat təsdiq kodu",
             EmailContent.Code("ArsaDuragi-də qeydiyyatı tamamlamaq üçün e-poçt ünvanınızı təsdiqləyin.", code),
@@ -119,7 +119,7 @@ public sealed class AuthService : IAuthService
             throw new BadRequestException("Invalid or expired Gmail verification code.");
         }
 
-        if (await _users.FindByEmailAsync(email, ct) is not null)
+        if (await _users.FindByEmailAsync(email, ct) is not null || await _users.GmailTwinExistsAsync(email, null, ct))
             throw new ConflictException("An account with this email already exists.");
 
         var user = new User
@@ -229,6 +229,7 @@ public sealed class AuthService : IAuthService
             rotatedFrom.ReplacedByTokenHash = refresh.TokenHash;
         }
 
+        await _refreshTokens.RemoveExpiredForUserAsync(user.Id, ct); // housekeeping, saved together below
         await _refreshTokens.AddAsync(new RefreshToken
         {
             UserId = user.Id,

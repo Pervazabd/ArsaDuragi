@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,7 +10,8 @@ namespace ArsaDuragi.Infrastructure.Email;
 
 /// <summary>
 /// E-mail abstraction implementation. Sends through SMTP only when Email:Enabled=true, otherwise it just logs.
-/// It never throws: a failing mail server must not break approving a listing.
+/// SendAsync never throws (a failing mail server must not break approving a listing); SendRequiredAsync,
+/// used for verification codes, reports the failure as 503 so the user is not left waiting for a code.
 /// </summary>
 public sealed class EmailService : IEmailService
 {
@@ -26,6 +28,20 @@ public sealed class EmailService : IEmailService
 
     public async Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
     {
+        try
+        {
+            await SendRequiredAsync(to, subject, htmlBody, ct);
+        }
+        catch (ServiceUnavailableException)
+        {
+            // already logged; notifications must not break the operation that triggered them
+        }
+    }
+
+    public async Task SendRequiredAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
+    {
+        const string unavailable = "The e-mail could not be sent right now. Please try again later.";
+
         if (!_options.Enabled || string.IsNullOrWhiteSpace(_options.Host))
         {
             if (_env.IsDevelopment())
@@ -38,6 +54,7 @@ public sealed class EmailService : IEmailService
             {
                 _logger.LogWarning("E-mail not sent because SMTP is not configured (Email:Enabled / Email:Host). " +
                                    "Registration and password reset codes cannot reach users. Subject: {Subject}", subject);
+                throw new ServiceUnavailableException(unavailable);
             }
             return;
         }
@@ -48,6 +65,7 @@ public sealed class EmailService : IEmailService
 
             using var client = new SmtpClient(_options.Host, _options.Port)
             {
+                Timeout = 20_000, // the default is 100 s: a hanging mail server would hold the request that long
                 EnableSsl = _options.EnableSsl,
                 Credentials = string.IsNullOrWhiteSpace(_options.Username)
                     ? null
@@ -57,9 +75,10 @@ public sealed class EmailService : IEmailService
             await client.SendMailAsync(message, ct);
             _logger.LogInformation("SMTP accepted the e-mail for delivery.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Failed to send e-mail to {To}", to);
+            throw new ServiceUnavailableException(unavailable);
         }
     }
 
