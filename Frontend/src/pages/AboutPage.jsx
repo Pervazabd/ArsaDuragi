@@ -100,11 +100,11 @@ function AboutPage() {
                 @keyframes aboutFadeRight {
                     from {
                         opacity: 0;
-                        transform: translateX(45px);
+                        transform: translateY(18px);
                     }
                     to {
                         opacity: 1;
-                        transform: translateX(0);
+                        transform: translateY(0);
                     }
                 }
 

@@ -16,6 +16,11 @@
 html {
     scroll-behavior: smooth;
     scroll-padding-top: 6rem;
+    /* The vertical scrollbar is always shown (greyed out on short pages). Otherwise it appears for a moment
+       while a page slides in (the entry animation makes the page briefly taller), disappears again, and the
+       whole site jumps sideways each time. scrollbar-gutter is the modern way; overflow-y covers every browser. */
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
 }
 
 body {

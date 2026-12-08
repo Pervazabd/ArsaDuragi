@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import Footer from "./Footer.jsx";
 import Navbar from "./Navbar.jsx";
 import { Outlet, useLocation } from "react-router-dom";
@@ -7,7 +7,10 @@ import { FavoritesProvider } from "../context/FavoritesProvider.jsx";
 function Layout() {
     const { pathname, hash } = useLocation();
 
-    useEffect(() => {
+    // Layout effect: the jump to the top happens before the new page is painted, so the user never sees the old
+    // scroll position under the new page. "instant" overrides html { scroll-behavior: smooth }, which would
+    // otherwise animate the page all the way up on every navigation.
+    useLayoutEffect(() => {
         if (hash) {
             window.requestAnimationFrame(() => {
                 // getElementById, not querySelector: a hash such as "#1abc" is not a valid CSS selector and would throw.
@@ -25,7 +28,7 @@ function Layout() {
             return;
         }
 
-        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }, [pathname, hash]);
 
     return (

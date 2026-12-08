@@ -421,11 +421,11 @@ export default function ProfilePage() {
                 @keyframes profileFadeRight {
                     from {
                         opacity: 0;
-                        transform: translateX(-24px);
+                        transform: translateY(18px);
                     }
                     to {
                         opacity: 1;
-                        transform: translateX(0);
+                        transform: translateY(0);
                     }
                 }
 

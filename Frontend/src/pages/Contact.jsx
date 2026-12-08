@@ -474,8 +474,8 @@ function InstagramLogo({ size = 24 }) {
 function ContactItem({ icon: Icon, label, value, href, order, reduceMotion }) {
     return (
         <motion.a
-            initial={reduceMotion ? false : { opacity: 0, x: -130 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, x: 0, y: 0 }}
             transition={{
                 duration: reduceMotion ? 0 : CARD_DURATION,
                 delay: reduceMotion ? 0 : CARD_START + order * (CARD_DURATION + CARD_GAP),
@@ -522,8 +522,8 @@ export default function Contact() {
                 <div className="grid items-start gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-10">
                     <div>
                         <motion.h2
-                            initial={reduceMotion ? false : { opacity: 0, x: -60 }}
-                            animate={{ opacity: 1, x: 0 }}
+                            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, x: 0, y: 0 }}
                             transition={{ duration: reduceMotion ? 0 : 0.5, delay: reduceMotion ? 0 : 0.15, ease: slideEase }}
                             className="mb-5 text-lg font-medium"
                         >
@@ -544,8 +544,8 @@ export default function Contact() {
                             <ContactItem order={4} reduceMotion={reduceMotion} icon={MapPin} label={t("location").toUpperCase()} value={CONFIG.address} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONFIG.address)}`} />
                         </div>
                         <motion.div
-                            initial={reduceMotion ? false : { opacity: 0, x: -130 }}
-                            animate={{ opacity: 1, x: 0 }}
+                            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+                            animate={{ opacity: 1, x: 0, y: 0 }}
                             transition={{ duration: reduceMotion ? 0 : CARD_DURATION, delay: reduceMotion ? 0 : CARD_START + 5 * (CARD_DURATION + CARD_GAP), ease: slideEase }}
                             className="mt-5 flex items-center gap-3 rounded-xl border border-white/10 px-4 py-4"
                         >
@@ -558,8 +558,8 @@ export default function Contact() {
                     </div>
 
                     <motion.div
-                        initial={reduceMotion ? false : { opacity: 0, x: 110 }}
-                        animate={{ opacity: 1, x: 0 }}
+                        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+                        animate={{ opacity: 1, x: 0, y: 0 }}
                         transition={{ duration: reduceMotion ? 0 : 0.8, delay: reduceMotion ? 0 : lastCardEnd, ease: slideEase }}
                         className="rounded-2xl bg-[#F4F2ED] p-6 text-[#242722] shadow-xl sm:p-8 lg:p-9"
                     >

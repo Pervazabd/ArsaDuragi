@@ -360,16 +360,21 @@ function PropertiesPage() {
                             </div>
                         </div>
 
-                        {loading ? (
+                        {/* While a new page / filter loads, the previous cards stay on screen (dimmed) instead of being
+                            replaced by a short "loading" box: the page keeps its height and does not jump. */}
+                        {loading && properties.length === 0 ? (
                             <div className="flex min-h-72 items-center justify-center text-sm text-muted">
                                 {t("listingsLoading")}
                             </div>
-                        ) : apiError ? (
+                        ) : apiError && !loading ? (
                             <div className="flex min-h-72 items-center justify-center text-center text-sm text-red-600">
                                 {apiError}
                             </div>
                         ) : properties.length > 0 ? (
-                            <>
+                            <div
+                                aria-busy={loading}
+                                className={`transition-opacity duration-200 ${loading ? "pointer-events-none opacity-60" : ""}`}
+                            >
                                 <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                                     {properties.map((property, index) => (
                                         <Reveal
@@ -409,7 +414,7 @@ function PropertiesPage() {
                                         </button>
                                     </nav>
                                 )}
-                            </>
+                            </div>
                         ) : (
                             <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-dashed border-ink/20 bg-surface/60 px-6 text-center">
                                 <span className="grid size-12 place-items-center rounded-full bg-sand text-muted">
