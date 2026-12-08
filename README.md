@@ -1,0 +1,94 @@
+# Arsa Durağı
+
+Torpaq sahələrinin satışı üçün elan saytı: ziyarətçilər elanlara baxır, filtrləyir, favoritə əlavə edir və
+əlaqə saxlayır; administrator elanları, şəkilləri, istifadəçiləri və mesajları idarə edir.
+
+## Texnologiyalar
+
+| Hissə | Texnologiya |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
+| Backend | ASP.NET Core 8 Web API, EF Core 8, ASP.NET Identity, JWT |
+| Verilənlər bazası | SQL Server / LocalDB (lokal), PostgreSQL (production, Neon) |
+| Şəkillər | lokal disk (lokal), Cloudflare R2 (production) |
+| Hosting | Cloudflare Pages (sayt), Render (API) |
+
+Sayt 6 dildədir: Azərbaycan, Türk, İngilis, Alman, İspan və Rus.
+
+## Qovluq quruluşu
+
+```
+Backend/     ASP.NET Core API (Domain, Application, Infrastructure, Persistence, API, Tests)
+Frontend/    React sayt; functions/ - Cloudflare Pages funksiyaları (API proxy, sitemap, link önizləməsi)
+DEPLOY.md    canlıya çıxarma addımları (Neon, R2, Render, Cloudflare Pages)
+docker-compose.yml   bütün sistemi bir kompüterdə işə salmaq üçün (SQL Server + API + nginx)
+```
+
+Hər hissənin ətraflı təsviri öz README faylındadır: [Backend/README.md](Backend/README.md),
+[Frontend/README.md](Frontend/README.md).
+
+## Lokal işə salma
+
+Lazım olanlar: [.NET 8 SDK](https://dotnet.microsoft.com/download), [Node.js 22](https://nodejs.org/),
+SQL Server LocalDB (Visual Studio ilə gəlir).
+
+**1. Backend** - bir dəfəlik gizli dəyərlər, sonra işə salma (baza avtomatik yaradılır):
+
+```
+cd Backend
+dotnet user-secrets set "Jwt:Secret" "<ən azı 32 simvolluq təsadüfi açar>" --project ArsaDuragi.API
+dotnet user-secrets set "Seed:AdminEmail" "<admin e-poçtu>" --project ArsaDuragi.API
+dotnet user-secrets set "Seed:AdminPassword" "<admin şifrəsi>" --project ArsaDuragi.API
+dotnet run --project ArsaDuragi.API
+```
+
+API: http://localhost:5080, Swagger: http://localhost:5080/swagger.
+SMTP qurulmayıbsa, qeydiyyat kodları API-nin konsoluna yazılır (yalnız Development rejimində).
+
+**2. Frontend** - başqa bir terminalda:
+
+```
+cd Frontend
+npm ci
+npm run dev
+```
+
+Sayt: http://localhost:5173 (`/api` sorğuları avtomatik olaraq backend-ə yönləndirilir).
+
+**Docker ilə** (SQL Server + API + sayt birlikdə): `.env.example` faylını `.env` adı ilə köçürüb doldurun,
+sonra `docker compose up -d --build`; sayt http://localhost:8080 ünvanında açılır.
+
+## Testlər
+
+```
+cd Backend  && dotnet test
+cd Frontend && npm run lint && npm test && npm run build
+```
+
+GitHub Actions hər push və pull request-də eyni yoxlamaları işlədir (`.github/workflows/ci.yml`).
+
+## Bazada dəyişiklik (miqrasiya)
+
+Model dəyişəndə hər iki baza üçün miqrasiya yaradılır (`Backend` qovluğunda):
+
+```
+dotnet ef migrations add <Ad> --context AppDbContext --project ArsaDuragi.Persistence --startup-project ArsaDuragi.API --output-dir Migrations
+
+$env:Database__Provider="Postgres"
+$env:ConnectionStrings__DefaultConnection="Host=localhost;Database=x;Username=x;Password=x"
+dotnet ef migrations add <Ad> --context PostgresAppDbContext --project ArsaDuragi.Persistence --startup-project ArsaDuragi.API --output-dir Migrations/Postgres --namespace ArsaDuragi.Persistence.Migrations.PostgresAppDb
+Remove-Item Env:Database__Provider; Remove-Item Env:ConnectionStrings__DefaultConnection
+```
+
+Miqrasiyalar API başlayanda avtomatik tətbiq olunur (`Database:AutoMigrate`).
+
+## İş qaydası
+
+- `main` - canlı sayt; `dev` - inkişaf. Hər iş `dev`-dən açılan ayrıca branch-da görülür və pull request ilə
+  `dev`-ə birləşdirilir; `dev` hazır olanda `main`-ə.
+- Gizli dəyərlər (şifrələr, açarlar) heç vaxt repoya yazılmır: lokalda `user-secrets`, production-da Render və
+  Cloudflare ayarları.
+
+## Canlıya çıxarma
+
+Addım-addım təlimat: [DEPLOY.md](DEPLOY.md).

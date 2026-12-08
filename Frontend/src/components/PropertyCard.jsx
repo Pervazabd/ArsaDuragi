@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatPrice } from "../utils/format.js";
+import { imageSrcSet, sizedImage } from "../utils/images.js";
 import { useI18n } from "../i18n/i18nCore.js";
 import { propertyLabels } from "../i18n/listingTranslations.js";
 import FavoriteButton from "./FavoriteButton.jsx";
@@ -45,7 +46,9 @@ function PropertyCard({ property }) {
                     <div className="aspect-[1.4] overflow-hidden">
                         {property.image ? (
                             <img
-                                src={property.image}
+                                src={sizedImage(property.image, 720)}
+                                srcSet={imageSrcSet(property.image, [480, 720, 960])}
+                                sizes="(min-width: 1280px) 400px, (min-width: 640px) 50vw, 100vw"
                                 alt=""
                                 loading="lazy"
                                 decoding="async"

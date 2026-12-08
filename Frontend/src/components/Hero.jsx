@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n/i18nCore.js";
+import { imageSrcSet, sizedImage } from "../utils/images.js";
+
+const HERO_IMAGE = "https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop";
 
 function Hero() {
     const { t } = useI18n();
@@ -20,7 +23,9 @@ function Hero() {
         >
             {/* Background image */}
             <img
-                src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=90"
+                src={sizedImage(HERO_IMAGE, 1600)}
+                srcSet={imageSrcSet(HERO_IMAGE, [640, 1024, 1600, 2400])}
+                sizes="100vw"
                 alt=""
                 fetchPriority="high"
                 className="absolute inset-0 -z-30 size-full object-cover object-center"

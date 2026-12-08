@@ -2,34 +2,33 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import Layout from "../layout/Layout.jsx";
 import HomePage from "../pages/HomePage.jsx";
-
-import AuthPage from "../pages/AuthPage.jsx";
 import PropertiesPage from "../pages/PropertiesPage.jsx";
 import PropertyDetailsPage from "../pages/PropertyDetailsPage.jsx";
-import Contact from "../pages/Contact.jsx";
-import AboutPage from "../pages/AboutPage.jsx";
-import FavoritesPage from "../pages/FavoritesPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
-import AdminLayout from "../pages/admin/AdminLayout.jsx";
-import AdminHome from "../pages/admin/admin.jsx";
-import AdminListings from "../pages/admin/AdminListings.jsx";
-import AdminUsers from "../pages/admin/AdminUsers.jsx";
-import AdminLocations from "../pages/admin/AdminLocations.jsx";
-import AdminMessages from "../pages/admin/AdminMessages.jsx";
-import ProfilePage from "../pages/ProfilePage.jsx";
+
+// The pages most visitors open (home, listings, a listing) are in the main bundle. Everything else -
+// sign-in, profile, about, contact, the whole admin panel - is downloaded only when it is opened, so the
+// first visit loads far less JavaScript. React Router waits for the file before switching pages, so there is
+// no empty flash in between.
+const page = (load) => async () => ({ Component: (await load()).default });
+
+const authPage = (mode) => async () => {
+    const { default: AuthRoute } = await import("../pages/AuthPage.jsx");
+    return { element: <AuthRoute mode={mode} /> };
+};
 
 const router = createBrowserRouter([
-    { path: "/login", element: <AuthPage mode="login" /> },
-    { path: "/register", element: <AuthPage mode="register" /> },
+    { path: "/login", lazy: authPage("login") },
+    { path: "/register", lazy: authPage("register") },
     {
         path: "/admin",
-        element: <AdminLayout />,
+        lazy: page(() => import("../pages/admin/AdminLayout.jsx")),
         children: [
-            { index: true, element: <AdminHome /> },
-            { path: "elanlar", element: <AdminListings /> },
-            { path: "istifadeciler", element: <AdminUsers /> },
-            { path: "yerler", element: <AdminLocations /> },
-            { path: "mesajlar", element: <AdminMessages /> },
+            { index: true, lazy: page(() => import("../pages/admin/admin.jsx")) },
+            { path: "elanlar", lazy: page(() => import("../pages/admin/AdminListings.jsx")) },
+            { path: "istifadeciler", lazy: page(() => import("../pages/admin/AdminUsers.jsx")) },
+            { path: "yerler", lazy: page(() => import("../pages/admin/AdminLocations.jsx")) },
+            { path: "mesajlar", lazy: page(() => import("../pages/admin/AdminMessages.jsx")) },
         ],
     },
     {
@@ -39,10 +38,11 @@ const router = createBrowserRouter([
             { index: true, element: <HomePage /> },
             { path: "properties", element: <PropertiesPage /> },
             { path: "properties/:id", element: <PropertyDetailsPage /> },
-            { path: "contact", element: <Contact /> },
-            { path: "about", element: <AboutPage /> },
-            { path: "favorites", element: <FavoritesPage /> },
-            { path: "profile", element: <ProfilePage /> },
+            { path: "contact", lazy: page(() => import("../pages/Contact.jsx")) },
+            { path: "about", lazy: page(() => import("../pages/AboutPage.jsx")) },
+            { path: "privacy", lazy: page(() => import("../pages/PrivacyPage.jsx")) },
+            { path: "favorites", lazy: page(() => import("../pages/FavoritesPage.jsx")) },
+            { path: "profile", lazy: page(() => import("../pages/ProfilePage.jsx")) },
             { path: "products", element: <Navigate to="/properties" replace /> },
             { path: "products/:id", element: <Navigate to="/properties" replace /> },
             { path: "*", element: <NotFoundPage /> },

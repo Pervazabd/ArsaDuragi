@@ -12,11 +12,13 @@ import {
 import Reveal from "../components/Reveal.jsx";
 import { useI18n } from "../i18n/i18nCore.js";
 import { siteInfo } from "../data/siteInfo.js";
+import { privacyContent } from "../i18n/privacyContent.js";
 
 const currentYear = new Date().getFullYear();
 
 function Footer() {
-    const { t } = useI18n();
+    const { t, language } = useI18n();
+    const privacyTitle = (privacyContent[language] ?? privacyContent.az).title;
 
     const navigation = [
         { label: t("home"), path: "/" },
@@ -279,6 +281,13 @@ function Footer() {
                             >
                                 © {currentYear} Arsa Durağı
                             </span>
+
+                            <Link
+                                to="/privacy"
+                                className="text-xs tracking-wide text-white/40 underline-offset-4 transition-colors hover:text-[#dfc8a7] hover:underline"
+                            >
+                                {privacyTitle}
+                            </Link>
                         </div>
 
                         {/* Back to top */}
