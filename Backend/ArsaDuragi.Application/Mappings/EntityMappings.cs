@@ -35,6 +35,8 @@ public static class EntityMappings
         dto.RoadAccess = PropertyLabels.RoadAccess(ad.RoadAccess, ad.RoadDistanceMeters);
         dto.RoadAccessCode = ad.RoadAccess.ToString();
         dto.RoadDistanceMeters = ad.RoadDistanceMeters;
+        dto.Latitude = ad.Latitude;
+        dto.Longitude = ad.Longitude;
         dto.Utilities = PropertyLabels.UtilityLabels(ad.Utilities).ToList();
         dto.UtilityCodes = PropertyLabels.UtilityCodes(ad.Utilities).ToList();
         dto.Images = OrderedImages(ad).Select(i => i.ToDto()).ToList();

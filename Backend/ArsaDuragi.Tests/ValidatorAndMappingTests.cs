@@ -96,6 +96,22 @@ public class ValidatorAndMappingTests
     }
 
     [Fact]
+    public void Coordinates_are_optional_but_need_both_numbers_in_range()
+    {
+        var dto = Property();
+        Assert.True(new PropertyAdCreateValidator().Validate(dto).IsValid); // none at all is fine
+
+        dto.Latitude = 40.4093m;
+        Assert.False(new PropertyAdCreateValidator().Validate(dto).IsValid); // only one of them
+
+        dto.Longitude = 49.8671m;
+        Assert.True(new PropertyAdCreateValidator().Validate(dto).IsValid);
+
+        dto.Latitude = 95m;
+        Assert.False(new PropertyAdCreateValidator().Validate(dto).IsValid); // outside the globe
+    }
+
+    [Fact]
     public void Duplicate_utilities_and_undefined_enums_are_rejected()
     {
         var dto = Property();

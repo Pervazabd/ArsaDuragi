@@ -380,7 +380,7 @@ function PropertiesPage() {
                                         <Reveal
                                             key={property.id}
                                             className="h-full"
-                                            delay={(index % 6) * 70}
+                                            delay={(index % 3) * 50}
                                         >
                                             <PropertyCard property={property} />
                                         </Reveal>

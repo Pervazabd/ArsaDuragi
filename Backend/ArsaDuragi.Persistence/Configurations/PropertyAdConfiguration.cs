@@ -22,6 +22,10 @@ public class PropertyAdConfiguration : IEntityTypeConfiguration<PropertyAd>
         builder.Property(p => p.Price).HasPrecision(18, 2);
         builder.Property(p => p.Area).HasPrecision(18, 2);
 
+        // 6 decimals = about 10 cm: more than precise enough for a plot of land.
+        builder.Property(p => p.Latitude).HasPrecision(9, 6);
+        builder.Property(p => p.Longitude).HasPrecision(9, 6);
+
         // Soft delete: deleted listings disappear from every query automatically.
         builder.HasQueryFilter(p => !p.IsDeleted);
 

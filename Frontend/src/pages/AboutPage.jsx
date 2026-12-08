@@ -89,7 +89,7 @@ function AboutPage() {
                 @keyframes aboutFadeUp {
                     from {
                         opacity: 0;
-                        transform: translateY(35px);
+                        transform: translateY(12px);
                     }
                     to {
                         opacity: 1;
@@ -100,7 +100,7 @@ function AboutPage() {
                 @keyframes aboutFadeRight {
                     from {
                         opacity: 0;
-                        transform: translateY(18px);
+                        transform: translateY(12px);
                     }
                     to {
                         opacity: 1;
@@ -136,12 +136,12 @@ function AboutPage() {
                 }
 
                 .about-fade-up {
-                    animation: aboutFadeUp 0.9s
+                    animation: aboutFadeUp 0.6s
                     cubic-bezier(.22,1,.36,1) both;
                 }
 
                 .about-fade-right {
-                    animation: aboutFadeRight 1.1s
+                    animation: aboutFadeRight 0.6s
                     cubic-bezier(.22,1,.36,1) both;
                 }
 
@@ -150,7 +150,7 @@ function AboutPage() {
                 }
 
                 .about-float {
-                    animation: aboutFloat 6s ease-in-out infinite;
+                    animation: none; /* the endless floating was removed: calmer page */
                 }
 
                 .about-map-line {
@@ -577,7 +577,7 @@ function AboutPage() {
                             ({ icon: Icon, number, title, description }, index) => (
                                 <Reveal
                                     key={number}
-                                    delay={index * 130}
+                                    delay={index * 60}
                                     className="group relative h-full
                                     overflow-hidden rounded-[20px]
                                     border border-[#e2ddd3] bg-[#faf9f6]
@@ -735,7 +735,7 @@ function AboutPage() {
                                     return (
                                         <Reveal
                                             key={label}
-                                            delay={index * 100}
+                                            delay={index * 50}
                                         >
                                             {href ? (
                                                 <a

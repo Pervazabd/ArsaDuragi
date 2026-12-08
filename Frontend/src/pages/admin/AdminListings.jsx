@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Plus, Search, Pencil, Trash2, Star, CheckCircle2, XCircle, X, ImagePlus, ImageOff, BadgeCheck, Archive, RotateCcw, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiRequest } from "../../services/api";
 import { useAdminI18n } from "../../i18n/useAdminI18n.js";
+import { parseCoordinates } from "../../utils/location.js";
 
 const emptyForm = {
     title: "", description: "", address: "", price: "", area: "",
     propertyType: "Land", zoning: "Residential", terrain: "Flat",
     roadAccess: "RoadFrontage", roadDistanceMeters: "", utilities: [],
-    cityId: "", districtId: "",
+    cityId: "", districtId: "", coordinates: "",
 };
 
 const MAX_IMAGES = 10;
@@ -128,6 +129,9 @@ export default function AdminListings() {
                 roadDistanceMeters: detail.roadDistanceMeters ?? "",
                 utilities: detail.utilityCodes ?? [], cityId: detail.cityId ?? "",
                 districtId: detail.districtId ?? "",
+                coordinates: detail.latitude != null && detail.longitude != null
+                    ? `${detail.latitude}, ${detail.longitude}`
+                    : "",
             });
             setModal(true);
         } catch (err) {
@@ -137,15 +141,23 @@ export default function AdminListings() {
 
     const save = async (event) => {
         event.preventDefault();
+        const point = parseCoordinates(form.coordinates);
+        if (point === undefined) {
+            setError(L("Koordinatlar anlaşılamadı. Örnek: 40.4093, 49.8671"));
+            return;
+        }
         setSaving(true);
         setError("");
         try {
             const payload = {
                 ...form,
+                latitude: point?.latitude ?? null,
+                longitude: point?.longitude ?? null,
                 price: Number(form.price), area: Number(form.area),
                 roadDistanceMeters: form.roadDistanceMeters ? Number(form.roadDistanceMeters) : null,
                 cityId: Number(form.cityId), districtId: Number(form.districtId),
             };
+            delete payload.coordinates; // form-only text box; the API gets latitude / longitude
             if (editing) {
                 await apiRequest(`/properties/${editing.id}`, { method: "PUT", body: payload });
                 setModal(false);
@@ -367,6 +379,10 @@ export default function AdminListings() {
                                         <label key={value} className="flex items-center gap-2 rounded-xl border border-[#e4e6de] px-3 py-2.5 text-sm"><input type="checkbox" checked={form.utilities.includes(value)} onChange={() => toggleUtility(value)} /> {label}</label>
                                     ))}
                                 </div>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <Field label={L("Konum (enlem, boylam)")}><input value={form.coordinates} onChange={(e) => setForm({ ...form, coordinates: e.target.value })} placeholder="40.4093, 49.8671" inputMode="decimal" /></Field>
+                                <p className="mt-1.5 text-xs text-slate-500">{L("Google Haritalar'da arsanın üzerine sağ tıklayın, en üstteki koordinatlara tıklayıp kopyalayın ve buraya yapıştırın. Boş kalırsa harita adrese göre gösterilir.")}</p>
                             </div>
                             <Field label={L("Açıklama")}><textarea rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required /></Field>
                         </div>

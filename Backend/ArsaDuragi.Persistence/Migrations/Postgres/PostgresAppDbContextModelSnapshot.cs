@@ -253,8 +253,16 @@ namespace ArsaDuragi.Persistence.Migrations.PostgresAppDb
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
+
                     b.Property<DateTime?>("ListedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
