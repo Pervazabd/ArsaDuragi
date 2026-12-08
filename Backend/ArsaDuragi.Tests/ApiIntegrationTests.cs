@@ -6,6 +6,7 @@ using ArsaDuragi.Application.Interfaces.Services;
 using ArsaDuragi.API.Common;
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.Auth;
+using ArsaDuragi.Application.DTOs.Contact;
 using ArsaDuragi.Application.DTOs.Location;
 using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.DTOs.PropertyImage;
@@ -21,7 +22,7 @@ using Xunit;
 namespace ArsaDuragi.Tests;
 
 /// <summary>Boots the real API in memory (real controllers, JWT, middleware, validation) on an in-memory database.</summary>
-public class ApiFactory : WebApplicationFactory<Program>
+ public class ApiFactory : WebApplicationFactory<Program>
 {
     public const string AdminEmail = "admin@arsaduragi.test";
     public const string AdminPassword = "Admin#Test123";
@@ -88,9 +89,9 @@ internal sealed class TestEmailService : IEmailService
         Assert.True(_messages.TryRemove(email, out var body),
             $"No test email was sent to {email}.");
 
-        var html = body!;
-        var start = html.LastIndexOf("<p>", StringComparison.Ordinal) + 3;
-        return WebUtility.HtmlDecode(html[start..^4]);
+        // The code is the 6-digit number standing alone in the mail (the old-address notice has none).
+        var match = System.Text.RegularExpressions.Regex.Match(body!, @">(\d{6})<");
+        return match.Success ? match.Groups[1].Value : WebUtility.HtmlDecode(body!);
     }
 }
 
@@ -206,7 +207,8 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
             ConfirmPassword = "Passw0rd1",
             VerificationToken = token,
         });
-        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        // The code was consumed by the successful registration, so it is rejected before the duplicate check.
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
     }
 
     [Fact]
@@ -248,6 +250,72 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Registration_code_can_be_checked_first_and_still_used_to_register()
+    {
+        var email = $"steps{Guid.NewGuid():N}@gmail.com";
+        var code = await _factory.RequestVerificationAsync(email);
+        using var client = Anonymous();
+
+        var wrong = await client.PostAsJsonAsync("/api/auth/register/verify-code",
+            new VerifyCodeDto { Email = email, Code = code == "000000" ? "000001" : "000000" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+
+        var right = await client.PostAsJsonAsync("/api/auth/register/verify-code", new VerifyCodeDto { Email = email, Code = code });
+        Assert.Equal(HttpStatusCode.NoContent, right.StatusCode);
+
+        // the checked code is still valid for the actual registration
+        await RegisterAsync(email, code);
+    }
+
+    [Fact]
+    public async Task Password_reset_code_can_be_checked_before_the_new_password()
+    {
+        var auth = await RegisterAsync();
+        using var client = Anonymous();
+        await client.PostAsJsonAsync("/api/auth/forgot-password", new EmailRequestDto { Email = auth.Email });
+        var code = _factory.Services.GetRequiredService<TestEmailService>().TakeToken(auth.Email);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/reset-password/verify-code",
+            new VerifyCodeDto { Email = "nobody@gmail.com", Code = code })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/reset-password/verify-code",
+            new VerifyCodeDto { Email = auth.Email, Code = code })).StatusCode);
+
+        var reset = await client.PostAsJsonAsync("/api/auth/reset-password", new ResetPasswordDto
+        {
+            Email = auth.Email, Token = code, NewPassword = "NewPassw0rd", ConfirmPassword = "NewPassw0rd"
+        });
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    [Fact]
+    public async Task Registration_code_stops_working_after_five_wrong_attempts()
+    {
+        var email = $"user{Guid.NewGuid():N}@gmail.com";
+        var code = await _factory.RequestVerificationAsync(email);
+        Assert.Matches(@"\A[0-9]{6}\z", code);
+
+        using var client = Anonymous();
+        var dto = new RegisterDto
+        {
+            FullName = "Integration User",
+            Email = email,
+            Password = "Passw0rd1",
+            ConfirmPassword = "Passw0rd1",
+            VerificationToken = code == "000000" ? "000001" : "000000"
+        };
+
+        for (var i = 0; i < 5; i++)
+        {
+            var wrong = await client.PostAsJsonAsync("/api/auth/register", dto);
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        dto.VerificationToken = code;
+        var exhausted = await client.PostAsJsonAsync("/api/auth/register", dto);
+        Assert.Equal(HttpStatusCode.BadRequest, exhausted.StatusCode);
+    }
+
+    [Fact]
     public async Task Password_reset_changes_password_revokes_refresh_token_and_rejects_reuse()
     {
         var auth = await RegisterAsync();
@@ -267,10 +335,12 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
             .GetRequiredService<TestEmailService>()
             .TakeToken(auth.Email);
 
+        Assert.Matches(@"\A[0-9]{6}\z", token);
+
         var reset = new ResetPasswordDto
         {
             Email = auth.Email,
-            Token = "invalid-token",
+            Token = token == "000000" ? "000001" : "000000",
             NewPassword = "NewPassw0rd",
             ConfirmPassword = "NewPassw0rd"
         };
@@ -299,6 +369,46 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
             "/api/auth/login",
             new LoginDto { Email = auth.Email, Password = reset.NewPassword });
         Assert.Equal(HttpStatusCode.OK, newPassword.StatusCode);
+    }
+
+    [Fact]
+    public async Task Password_reset_code_is_rejected_after_five_wrong_attempts()
+    {
+        var auth = await RegisterAsync();
+        using var client = Anonymous();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/auth/forgot-password",
+            new EmailRequestDto { Email = auth.Email });
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+
+        var code = _factory.Services
+            .GetRequiredService<TestEmailService>()
+            .TakeToken(auth.Email);
+
+        var reset = new ResetPasswordDto
+        {
+            Email = auth.Email,
+            Token = code == "000000" ? "000001" : "000000",
+            NewPassword = "NewPassw0rd",
+            ConfirmPassword = "NewPassw0rd"
+        };
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var wrong = await client.PostAsJsonAsync(
+                "/api/auth/reset-password", reset);
+
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        reset.Token = code;
+
+        var exhausted = await client.PostAsJsonAsync(
+            "/api/auth/reset-password", reset);
+
+        Assert.Equal(HttpStatusCode.BadRequest, exhausted.StatusCode);
     }
 
 
@@ -461,6 +571,38 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Cookie_mode_keeps_the_refresh_token_out_of_javascript()
+    {
+        var registered = await RegisterAsync();
+
+        // The client stores cookies like a browser does.
+        using var browser = _factory.CreateClient();
+        browser.DefaultRequestHeaders.Add("X-Auth-Cookie", "1");
+
+        var login = await browser.PostAsJsonAsync("/api/auth/login", new LoginDto { Email = registered.Email, Password = "Passw0rd1" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal(string.Empty, (await Data<AuthResponseDto>(login)).RefreshToken);
+
+        var setCookie = Assert.Single(login.Headers.GetValues("Set-Cookie"));
+        Assert.Contains("arsaDuragi.refresh=", setCookie);
+        Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", setCookie, StringComparison.OrdinalIgnoreCase);
+
+        // refresh with an empty body: the cookie is used
+        var refresh = await browser.PostAsJsonAsync("/api/auth/refresh", new { });
+        Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
+        var refreshed = await Data<AuthResponseDto>(refresh);
+        Assert.False(string.IsNullOrEmpty(refreshed.AccessToken));
+        Assert.Equal(string.Empty, refreshed.RefreshToken);
+
+        var logout = await browser.PostAsJsonAsync("/api/auth/logout", new { });
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+
+        var afterLogout = await browser.PostAsJsonAsync("/api/auth/refresh", new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, afterLogout.StatusCode);
+    }
+
+    [Fact]
     public async Task Image_upload_accepts_real_images_rejects_fakes_and_cleans_up()
     {
         var admin = await LoginAdminAsync();
@@ -490,6 +632,24 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal("image/jpeg", served.Content.Headers.ContentType?.MediaType);
         Assert.Contains("nosniff", served.Headers.GetValues("X-Content-Type-Options"));
+
+        // a second image can be moved in front of the first (the main image still comes first in the gallery)
+        var second = new MultipartFormDataContent();
+        var secondFile = new ByteArrayContent(Jpeg);
+        secondFile.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        second.Add(secondFile, "files", "second.jpg");
+        var secondImage = Assert.Single(await Data<List<PropertyImageDto>>(await client.PostAsync($"/api/properties/{created.Id}/images", second)));
+        var reordered = await Data<List<PropertyImageDto>>(await client.PutAsJsonAsync($"/api/properties/{created.Id}/images/order",
+            new ReorderImagesDto { ImageIds = new() { secondImage.Id, images[0].Id } }));
+        Assert.Equal(0, reordered.Single(i => i.Id == secondImage.Id).SortOrder);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/properties/{created.Id}/images/order",
+            new ReorderImagesDto { ImageIds = new() { secondImage.Id } })).StatusCode);
+        await client.DeleteAsync($"/api/properties/{created.Id}/images/{secondImage.Id}");
+
+        // replacing an image without sending a file is a clear 400, not a crash
+        var noFile = new MultipartFormDataContent { { new StringContent("x"), "other" } };
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PutAsync($"/api/properties/{created.Id}/images/{images[0].Id}", noFile)).StatusCode);
 
         // another user cannot touch the image
         var stranger = await RegisterAsync();
@@ -521,6 +681,171 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         // owner cannot feature his own listing
         Assert.Equal(HttpStatusCode.Forbidden,
             (await WithToken(owner.AccessToken).PutAsJsonAsync($"/api/admin/properties/{created.Id}/featured", new SetFeaturedDto { IsFeatured = true })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Profile_update_keeps_the_verified_email_and_validates_the_phone()
+    {
+        var auth = await RegisterAsync();
+        var client = WithToken(auth.AccessToken);
+
+        var ok = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = auth.Email, PhoneNumber = "+994 50 111 22 33" });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("New Name", (await Data<UserDto>(ok)).FullName);
+
+        var emailChange = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = "someone-else@gmail.com" });
+        Assert.Equal(HttpStatusCode.BadRequest, emailChange.StatusCode);
+
+        var badPhone = await client.PutAsJsonAsync("/api/users/me",
+            new UpdateProfileDto { FullName = "New Name", Email = auth.Email, PhoneNumber = "call me" });
+        Assert.Equal(HttpStatusCode.BadRequest, badPhone.StatusCode);
+
+        var me = await Data<UserDto>(await client.GetAsync("/api/users/me"));
+        Assert.Equal(auth.Email, me.Email);
+    }
+
+    [Fact]
+    public async Task User_can_delete_own_account_with_password_and_cannot_log_in_afterwards()
+    {
+        var auth = await RegisterAsync();
+        var client = WithToken(auth.AccessToken);
+
+        var wrongPassword = await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/users/me")
+        {
+            Content = JsonContent.Create(new DeleteAccountDto { Password = "WrongPassw0rd" })
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongPassword.StatusCode);
+
+        var delete = await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/users/me")
+        {
+            Content = JsonContent.Create(new DeleteAccountDto { Password = "Passw0rd1" })
+        });
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+
+        var login = await Anonymous().PostAsJsonAsync("/api/auth/login", new LoginDto { Email = auth.Email, Password = "Passw0rd1" });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+
+        var refresh = await Anonymous().PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequestDto { RefreshToken = auth.RefreshToken });
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+
+        // the address is free again: the person can register anew later
+        await RegisterAsync(auth.Email);
+    }
+
+    [Fact]
+    public async Task Admin_can_delete_a_user_who_then_disappears_from_the_list()
+    {
+        var user = await RegisterAsync();
+        var admin = await LoginAdminAsync();
+        var adminClient = WithToken(admin.AccessToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await adminClient.DeleteAsync($"/api/admin/users/{user.UserId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.DeleteAsync($"/api/admin/users/{admin.UserId}")).StatusCode);
+
+        var users = await Data<PagedResult<UserDto>>(await adminClient.GetAsync("/api/admin/users?pageSize=100"));
+        Assert.DoesNotContain(users.Items, u => u.Id == user.UserId);
+    }
+
+    [Fact]
+    public async Task Email_change_needs_the_code_sent_to_the_new_address()
+    {
+        var auth = await RegisterAsync();
+        var client = WithToken(auth.AccessToken);
+        var newEmail = $"changed{Guid.NewGuid():N}@gmail.com";
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/users/me/email/request-change",
+            new EmailChangeRequestDto { NewEmail = "someone@example.com" })).StatusCode); // not Gmail
+
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync("/api/users/me/email/request-change",
+            new EmailChangeRequestDto { NewEmail = newEmail })).StatusCode);
+        var code = _factory.Services.GetRequiredService<TestEmailService>().TakeToken(newEmail);
+
+        var wrong = await client.PostAsJsonAsync("/api/users/me/email/confirm",
+            new EmailChangeConfirmDto { NewEmail = newEmail, Code = code == "000000" ? "000001" : "000000" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+
+        var ok = await client.PostAsJsonAsync("/api/users/me/email/confirm", new EmailChangeConfirmDto { NewEmail = newEmail, Code = code });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(newEmail, (await Data<UserDto>(ok)).Email);
+
+        // the old address was told about the change
+        _factory.Services.GetRequiredService<TestEmailService>().TakeToken(auth.Email);
+
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().PostAsJsonAsync("/api/auth/login",
+            new LoginDto { Email = newEmail, Password = "Passw0rd1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Anonymous().PostAsJsonAsync("/api/auth/login",
+            new LoginDto { Email = auth.Email, Password = "Passw0rd1" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Contact_messages_are_stored_for_admins_and_bots_are_ignored()
+    {
+        var subject = "Test " + Guid.NewGuid().ToString("N")[..8];
+        var message = new ContactMessageCreateDto
+        {
+            Name = "Visitor", Phone = "+994 50 123 45 67", Email = "visitor@example.com",
+            Subject = subject, Message = "I would like to know more."
+        };
+
+        Assert.Equal(HttpStatusCode.Accepted, (await Anonymous().PostAsJsonAsync("/api/contact", message)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Anonymous().PostAsJsonAsync("/api/contact",
+            new ContactMessageCreateDto { Name = "x", Phone = "nope", Email = "bad", Subject = "", Message = "" })).StatusCode);
+
+        message.Website = "http://spam.example"; // honeypot
+        message.Subject = subject + " bot";
+        Assert.Equal(HttpStatusCode.Accepted, (await Anonymous().PostAsJsonAsync("/api/contact", message)).StatusCode);
+
+        var visitor = await RegisterAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await WithToken(visitor.AccessToken).GetAsync("/api/admin/contact-messages")).StatusCode);
+
+        var admin = WithToken((await LoginAdminAsync()).AccessToken);
+        var page = await Data<PagedResult<ContactMessageDto>>(await admin.GetAsync("/api/admin/contact-messages?pageSize=100"));
+        var stored = Assert.Single(page.Items, m => m.Subject.StartsWith(subject));
+        Assert.Equal(subject, stored.Subject);
+        Assert.False(stored.IsRead);
+
+        var read = await Data<ContactMessageDto>(await admin.PutAsync($"/api/admin/contact-messages/{stored.Id}/read", null));
+        Assert.True(read.IsRead);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/contact-messages/{stored.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sitemap_lists_public_pages_and_active_listings_only()
+    {
+        var admin = await LoginAdminAsync();
+        var active = await CreatePropertyAsync(admin.AccessToken, "Sitemap active arsa");
+        var archived = await CreatePropertyAsync(admin.AccessToken, "Sitemap archived arsa");
+        await WithToken(admin.AccessToken).PutAsJsonAsync($"/api/properties/{archived.Id}/status",
+            new PropertyAdStatusChangeDto { Status = PropertyStatus.Archived });
+
+        var response = await Anonymous().GetAsync("/sitemap.xml");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/xml", response.Content.Headers.ContentType?.MediaType);
+
+        var xml = await response.Content.ReadAsStringAsync();
+        Assert.Contains("/properties</loc>", xml);
+        Assert.DoesNotContain("<loc>/", xml); // every link is absolute, as search engines require
+        Assert.Matches("<loc>https?://", xml);
+        Assert.Contains($"/properties/{active.Slug}</loc>", xml);
+        Assert.DoesNotContain(archived.Slug, xml);
+    }
+
+    [Fact]
+    public async Task Health_endpoint_answers_without_authentication()
+    {
+        var response = await Anonymous().GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Weak_new_password_is_rejected_by_validation()
+    {
+        var auth = await RegisterAsync();
+        var response = await WithToken(auth.AccessToken).PutAsJsonAsync("/api/users/me/password",
+            new ChangePasswordDto { CurrentPassword = "Passw0rd1", NewPassword = "weak", ConfirmPassword = "weak" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

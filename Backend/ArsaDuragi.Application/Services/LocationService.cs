@@ -4,7 +4,7 @@ using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Repositories;
 using ArsaDuragi.Application.Interfaces.Services;
 using ArsaDuragi.Domain.Entities;
-using AutoMapper;
+using ArsaDuragi.Application.Mappings;
 
 namespace ArsaDuragi.Application.Services;
 
@@ -14,20 +14,18 @@ public sealed class LocationService : ILocationService
     private readonly IDistrictRepository _districts;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _current;
-    private readonly IMapper _mapper;
 
     public LocationService(ICityRepository cities, IDistrictRepository districts, IUnitOfWork uow,
-        ICurrentUserService current, IMapper mapper)
+        ICurrentUserService current)
     {
         _cities = cities;
         _districts = districts;
         _uow = uow;
         _current = current;
-        _mapper = mapper;
     }
 
     public async Task<IReadOnlyList<CityDto>> GetCitiesAsync(CancellationToken ct = default)
-        => (await _cities.GetAllAsync(ct)).Select(c => _mapper.Map<CityDto>(c)).ToList();
+        => (await _cities.GetAllAsync(ct)).Select(c => c.ToDto()).ToList();
 
     public async Task<CityDto> CreateCityAsync(CityUpsertDto dto, CancellationToken ct = default)
     {
@@ -38,7 +36,7 @@ public sealed class LocationService : ILocationService
         var city = new City { Name = name };
         await _cities.AddAsync(city, ct);
         await _uow.SaveChangesAsync(ct);
-        return _mapper.Map<CityDto>(city);
+        return city.ToDto();
     }
 
     public async Task<CityDto> UpdateCityAsync(int id, CityUpsertDto dto, CancellationToken ct = default)
@@ -50,7 +48,7 @@ public sealed class LocationService : ILocationService
 
         city.Name = name;
         await _uow.SaveChangesAsync(ct);
-        return _mapper.Map<CityDto>(city);
+        return city.ToDto();
     }
 
     public async Task DeleteCityAsync(int id, CancellationToken ct = default)
@@ -64,7 +62,7 @@ public sealed class LocationService : ILocationService
     }
 
     public async Task<IReadOnlyList<DistrictDto>> GetDistrictsAsync(int? cityId, CancellationToken ct = default)
-        => (await _districts.GetAllAsync(cityId, ct)).Select(d => _mapper.Map<DistrictDto>(d)).ToList();
+        => (await _districts.GetAllAsync(cityId, ct)).Select(d => d.ToDto()).ToList();
 
     public async Task<DistrictDto> CreateDistrictAsync(DistrictUpsertDto dto, CancellationToken ct = default)
     {
@@ -76,7 +74,7 @@ public sealed class LocationService : ILocationService
         var district = new District { Name = name, CityId = city.Id, City = city };
         await _districts.AddAsync(district, ct);
         await _uow.SaveChangesAsync(ct);
-        return _mapper.Map<DistrictDto>(district);
+        return district.ToDto();
     }
 
     public async Task<DistrictDto> UpdateDistrictAsync(int id, DistrictUpsertDto dto, CancellationToken ct = default)
@@ -94,7 +92,7 @@ public sealed class LocationService : ILocationService
         district.CityId = city.Id;
         district.City = city;
         await _uow.SaveChangesAsync(ct);
-        return _mapper.Map<DistrictDto>(district);
+        return district.ToDto();
     }
 
     public async Task DeleteDistrictAsync(int id, CancellationToken ct = default)

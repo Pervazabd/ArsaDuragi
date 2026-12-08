@@ -1,0 +1,51 @@
+# Whole stack on one machine: SQL Server + API + website (nginx).
+#   1. cp .env.example .env   and fill in the secrets
+#   2. docker compose up -d --build
+#   3. open http://localhost:8080
+# Put a TLS-terminating proxy (or a hosting platform) in front of "web" for HTTPS in production.
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - sqldata:/var/opt/mssql
+    restart: unless-stopped
+
+  api:
+    build: ./Backend
+    depends_on:
+      - db
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Server=db;Database=ArsaDuragiDb;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true
+      Database__AutoMigrate: "true"
+      Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      Seed__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      Site__PublicUrl: ${SITE_URL:-http://localhost:8080}
+      Cors__AllowedOrigins__0: ${SITE_URL:-http://localhost:8080}
+      ForwardedHeaders__Enabled: "true"
+      ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12 # Docker networks: trust X-Forwarded-For from the nginx container
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-}
+    volumes:
+      - uploads:/app/wwwroot/uploads
+    restart: unless-stopped
+
+  web:
+    build: ./Frontend
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  sqldata:
+  uploads:

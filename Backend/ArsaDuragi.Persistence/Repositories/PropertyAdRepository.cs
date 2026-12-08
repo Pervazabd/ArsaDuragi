@@ -33,13 +33,13 @@ public class PropertyAdRepository : IPropertyAdRepository
 
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
-            var pattern = $"%{EscapeLike(f.Search.Trim())}%";
+            var pattern = LikePattern.Contains(f.Search);
             query = query.Where(p =>
-                EF.Functions.Like(p.Title, pattern) ||
-                EF.Functions.Like(p.Address, pattern) ||
-                EF.Functions.Like(p.Description, pattern) ||
-                EF.Functions.Like(p.District.Name, pattern) ||
-                EF.Functions.Like(p.City.Name, pattern));
+                EF.Functions.Like(p.Title.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.Address.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.Description.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.District.Name.ToLower(), pattern, LikePattern.Escape) ||
+                EF.Functions.Like(p.City.Name.ToLower(), pattern, LikePattern.Escape));
         }
 
         if (f.DistrictId.HasValue) { var v = f.DistrictId.Value; query = query.Where(p => p.DistrictId == v); }
@@ -71,7 +71,7 @@ public class PropertyAdRepository : IPropertyAdRepository
         var items = await ordered
             .Include(p => p.City)
             .Include(p => p.District)
-            .Include(p => p.Images)
+            .Include(p => p.Images.Where(i => i.IsMain)) // the card only shows the main image
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -89,12 +89,22 @@ public class PropertyAdRepository : IPropertyAdRepository
         => await _db.PropertyAds.AsNoTracking()
             .Where(p => p.Status == PropertyStatus.Active && p.IsFeatured)
             .OrderByDescending(p => p.ListedAt ?? p.CreatedAt).ThenByDescending(p => p.Id)
-            .Include(p => p.City).Include(p => p.District).Include(p => p.Images)
+            .Include(p => p.City).Include(p => p.District).Include(p => p.Images.Where(i => i.IsMain))
             .Take(take)
             .ToListAsync(ct);
 
     public Task<bool> SlugExistsAsync(string slug, CancellationToken ct = default)
         => _db.PropertyAds.IgnoreQueryFilters().AnyAsync(p => p.Slug == slug, ct);
+
+    public async Task<IReadOnlyList<(string Slug, DateTime LastModified)>> GetActiveSitemapEntriesAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.PropertyAds.AsNoTracking()
+            .Where(p => p.Status == PropertyStatus.Active)
+            .OrderBy(p => p.Id)
+            .Select(p => new { p.Slug, Changed = p.UpdatedAt ?? p.ListedAt ?? p.CreatedAt })
+            .ToListAsync(ct);
+        return rows.Select(r => (r.Slug, r.Changed)).ToList();
+    }
 
     public async Task AddAsync(PropertyAd property, CancellationToken ct = default)
         => await _db.PropertyAds.AddAsync(property, ct);
@@ -105,12 +115,8 @@ public class PropertyAdRepository : IPropertyAdRepository
             .Include(p => p.City)
             .Include(p => p.District)
             .Include(p => p.User)
-            .Include(p => p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.Id));
+            .Include(p => p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id));
 
         return track ? query : query.AsNoTracking();
     }
-
-    /// <summary>Escapes characters that have a special meaning inside SQL LIKE patterns.</summary>
-    private static string EscapeLike(string value)
-        => value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }

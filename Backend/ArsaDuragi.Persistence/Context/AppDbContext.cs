@@ -14,12 +14,17 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole, string>, IUnit
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    /// <summary>For provider-specific subclasses (PostgresAppDbContext), which keep their own migrations.</summary>
+    protected AppDbContext(DbContextOptions options) : base(options) { }
+
     public DbSet<PropertyAd> PropertyAds => Set<PropertyAd>();
     public DbSet<PropertyImage> PropertyImages => Set<PropertyImage>();
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<District> Districts => Set<District>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<EmailVerificationCode> EmailVerificationCodes => Set<EmailVerificationCode>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

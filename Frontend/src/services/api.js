@@ -4,6 +4,13 @@ const API_BASE_URL = (
 
 const SESSION_KEY = "arsaDuragi.session";
 
+// The refresh token lives in an HttpOnly cookie set by the API (JavaScript cannot read it, so an XSS bug
+// cannot steal it). This header asks the API for that cookie mode; credentials: "include" sends the cookie.
+const AUTH_COOKIE_OPTIONS = {
+  headers: { "X-Auth-Cookie": "1" },
+  credentials: "include",
+};
+
 let refreshPromise = null;
 
 export class ApiError extends Error {
@@ -21,16 +28,17 @@ export function getSession() {
     return value ? JSON.parse(value) : null;
   } catch {
     localStorage.removeItem(SESSION_KEY);
-  window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
+    window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
     return null;
   }
 }
 
 export function saveSession(authData) {
-  if (!authData?.accessToken || !authData?.refreshToken) {
+  if (!authData?.accessToken) {
     throw new Error("Backend authentication response is incomplete.");
   }
 
+  // No refreshToken here on purpose: it stays in the HttpOnly cookie.
   const session = {
     userId: authData.userId,
     fullName: authData.fullName,
@@ -38,13 +46,29 @@ export function saveSession(authData) {
     roles: authData.roles ?? [],
     accessToken: authData.accessToken,
     accessTokenExpiresAt: authData.accessTokenExpiresAt,
-    refreshToken: authData.refreshToken,
     refreshTokenExpiresAt: authData.refreshTokenExpiresAt,
   };
 
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
   return session;
+}
+
+/** Keeps the stored session (shown in the navbar) in step after the profile was edited. */
+export function updateStoredProfile(profile) {
+  const session = getSession();
+  if (!session) return;
+
+  localStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({
+      ...session,
+      fullName: profile.fullName ?? session.fullName,
+      email: profile.email ?? session.email,
+      roles: profile.roles ?? session.roles,
+    })
+  );
+  window.dispatchEvent(new Event("arsaDuragi:sessionChanged"));
 }
 
 export function clearSession() {
@@ -82,20 +106,20 @@ async function refreshAccessToken() {
   refreshPromise = (async () => {
     const session = getSession();
 
-    if (!session?.refreshToken) {
-      clearSession();
+    if (!session) {
       throw new ApiError("Your session has expired. Please log in again.", 401);
     }
 
     try {
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
+          ...AUTH_COOKIE_OPTIONS.headers,
         },
-        body: JSON.stringify({
-          refreshToken: session.refreshToken,
-        }),
+        // Sessions saved before the cookie change still hold the token: send it once, the API then sets the cookie.
+        body: JSON.stringify(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
       });
 
       const result = await readResponse(response);
@@ -148,6 +172,20 @@ async function sendRequest(path, options, token) {
   });
 }
 
+// Refresh a little before the real expiry, so a request never leaves with a token that dies on the way.
+const EXPIRY_MARGIN_MS = 30_000;
+
+/** True when the JWT's "exp" claim is in the past or about to be. Unreadable tokens count as still valid. */
+export function tokenExpiresSoon(token, now = Date.now()) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === "number" && exp * 1000 - now < EXPIRY_MARGIN_MS;
+  } catch {
+    return false;
+  }
+}
+
 export async function apiRequest(path, options = {}) {
   const {
     auth = true,
@@ -155,13 +193,19 @@ export async function apiRequest(path, options = {}) {
     ...fetchOptions
   } = options;
 
-  const initialSession = getSession();
-  const originalToken = auth ? initialSession?.accessToken : null;
-
-  let response = await sendRequest(path, fetchOptions, originalToken);
-
   const isRefreshEndpoint = path.includes("/auth/refresh");
   const isLogoutEndpoint = path.includes("/auth/logout");
+
+  const initialSession = getSession();
+  let originalToken = auth ? initialSession?.accessToken : null;
+
+  // An expired access token would only earn a 401 (a red error in the console) before being refreshed:
+  // refresh first instead. Parallel requests share the one refresh (refreshPromise).
+  if (originalToken && retry && !isRefreshEndpoint && !isLogoutEndpoint && tokenExpiresSoon(originalToken)) {
+    originalToken = await refreshAccessToken();
+  }
+
+  let response = await sendRequest(path, fetchOptions, originalToken);
 
   if (
     response.status === 401 &&
@@ -199,9 +243,48 @@ export async function login(credentials) {
     method: "POST",
     auth: false,
     body: credentials,
+    ...AUTH_COOKIE_OPTIONS,
   });
 
   return saveSession(data);
+}
+
+export function getMyProfile() {
+  return apiRequest("/users/me");
+}
+
+export function updateMyProfile(profile) {
+  return apiRequest("/users/me", {
+    method: "PUT",
+    body: profile,
+  });
+}
+
+export function changeMyPassword(passwords) {
+  return apiRequest("/users/me/password", {
+    method: "PUT",
+    body: passwords,
+  });
+}
+
+export function requestEmailChange(newEmail) {
+  return apiRequest("/users/me/email/request-change", {
+    method: "POST",
+    body: { newEmail },
+  });
+}
+
+export function confirmEmailChange(newEmail, code) {
+  return apiRequest("/users/me/email/confirm", {
+    method: "POST",
+    body: { newEmail, code },
+  });
+}
+
+/** Deletes (anonymizes) the signed-in account, then ends the local session. */
+export async function deleteMyAccount(password) {
+  await apiRequest("/users/me", { method: "DELETE", body: { password } });
+  await logout();
 }
 
 export async function register(userData) {
@@ -209,6 +292,7 @@ export async function register(userData) {
     method: "POST",
     auth: false,
     body: userData,
+    ...AUTH_COOKIE_OPTIONS,
   });
 
   return saveSession(data);
@@ -219,6 +303,24 @@ export function requestRegistrationVerification(email) {
     method: "POST",
     auth: false,
     body: { email },
+  });
+}
+
+/** Step 2 of registration: checks the code without using it up. */
+export function verifyRegistrationCode(email, code) {
+  return apiRequest("/auth/register/verify-code", {
+    method: "POST",
+    auth: false,
+    body: { email, code },
+  });
+}
+
+/** Step 2 of the password reset: checks the code without using it up. */
+export function verifyPasswordResetCode(email, code) {
+  return apiRequest("/auth/reset-password/verify-code", {
+    method: "POST",
+    auth: false,
+    body: { email, code },
   });
 }
 
@@ -242,17 +344,34 @@ export async function logout() {
   const session = getSession();
 
   try {
-    if (session?.refreshToken) {
+    if (session) {
       await apiRequest("/auth/logout", {
         method: "POST",
         auth: false,
         retry: false,
-        body: {
-          refreshToken: session.refreshToken,
-        },
+        body: session.refreshToken ? { refreshToken: session.refreshToken } : {},
+        ...AUTH_COOKIE_OPTIONS,
       });
     }
+  } catch {
+    // The local session is cleared anyway; an expired cookie is not an error for the user.
   } finally {
     clearSession();
   }
+}
+
+export function getMyFavoriteIds() {
+  return apiRequest("/favorites/ids");
+}
+
+export function getMyFavorites(page = 1, pageSize = 50) {
+  return apiRequest(`/favorites?page=${page}&pageSize=${pageSize}`);
+}
+
+export function addFavorite(propertyId) {
+  return apiRequest(`/favorites/${propertyId}`, { method: "POST" });
+}
+
+export function removeFavorite(propertyId) {
+  return apiRequest(`/favorites/${propertyId}`, { method: "DELETE" });
 }

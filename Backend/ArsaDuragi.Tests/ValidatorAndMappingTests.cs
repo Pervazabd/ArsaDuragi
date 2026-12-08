@@ -4,16 +4,12 @@ using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.Mappings;
 using ArsaDuragi.Application.Validators;
 using ArsaDuragi.Domain.Enums;
-using AutoMapper;
 using Xunit;
 
 namespace ArsaDuragi.Tests;
 
 public class ValidatorAndMappingTests
 {
-    [Fact]
-    public void AutoMapper_configuration_is_valid()
-        => new MapperConfiguration(c => c.AddProfile<MappingProfile>()).AssertConfigurationIsValid();
 
     private static RegisterDto Register() => new()
     {
@@ -21,7 +17,7 @@ public class ValidatorAndMappingTests
         Email = "test@gmail.com",
         Password = "Passw0rd1",
         ConfirmPassword = "Passw0rd1",
-        VerificationToken = "valid-token"
+        VerificationToken = "012345"
     };
 
     [Fact]

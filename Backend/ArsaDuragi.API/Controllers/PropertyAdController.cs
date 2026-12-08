@@ -2,6 +2,7 @@ using ArsaDuragi.API.Common;
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.DTOs.PropertyImage;
+using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Services;
 using ArsaDuragi.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -85,8 +86,12 @@ public class PropertyAdController : ApiControllerBase
     [HttpPut("{id:int}/images/{imageId:int}")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxRequestBytes)]
-    public async Task<IActionResult> ReplaceImage(int id, int imageId, IFormFile file, CancellationToken ct)
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)]
+    public async Task<IActionResult> ReplaceImage(int id, int imageId, IFormFile? file, CancellationToken ct)
     {
+        if (file is null || file.Length == 0)
+            throw new BadRequestException("Send the new image in a form field named 'file'.");
+
         var result = await _images.ReplaceImageAsync(id, imageId, new UploadFile(file.OpenReadStream(), file.FileName, file.Length), ct);
         return Success<PropertyImageDto>(result, "Image replaced successfully");
     }
@@ -98,6 +103,11 @@ public class PropertyAdController : ApiControllerBase
         await _images.DeleteImageAsync(id, imageId, ct);
         return NoContent();
     }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPut("{id:int}/images/order")]
+    public async Task<IActionResult> ReorderImages(int id, [FromBody] ReorderImagesDto dto, CancellationToken ct)
+        => Success(await _images.ReorderImagesAsync(id, dto.ImageIds, ct), "Image order updated successfully");
 
     [Authorize(Roles = Roles.Admin)]
     [HttpPut("{id:int}/images/{imageId:int}/main")]

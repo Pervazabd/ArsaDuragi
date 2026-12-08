@@ -1,4 +1,3 @@
-
 import {
     ArrowUpRight,
     LandPlot,
@@ -7,136 +6,168 @@ import {
     ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { formatPrice } from "../data/properties.js";
+import { formatPrice } from "../utils/format.js";
+import { useI18n } from "../i18n/i18nCore.js";
+import { propertyLabels } from "../i18n/listingTranslations.js";
+import FavoriteButton from "./FavoriteButton.jsx";
 
 function PropertyCard({ property }) {
-    const area = Number(property.area) || 0;
+    const { t } = useI18n();
+    const labels = propertyLabels(t, property);
+
+    const href = `/properties/${property.slug || property.id}`;
+    const area = Number(property.area);
+    const price = Number(property.price);
+    const hasArea = Number.isFinite(area) && area > 0;
+    const hasPrice =
+        property.price != null &&
+        String(property.price).trim() !== "" &&
+        Number.isFinite(price) &&
+        price >= 0;
+
+    const unitPrice = hasArea && hasPrice ? Math.round(price / area) : NaN;
 
     return (
-        <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e8e5dc] bg-white transition duration-300 hover:-translate-y-1 hover:border-[#d4c3a6] hover:shadow-[0_20px_50px_rgba(38,38,26,0.09)]">
-            {/* Arazi görseli */}
-            <Link
-                to={`/properties/${property.id}`}
-                aria-label={`${property.title} ilanını incele`}
-                className="relative block overflow-hidden bg-[#e9e7dc]"
-            >
-                <div className="aspect-[1.4] overflow-hidden">
-                    <img
-                        src={property.image}
-                        alt={`${property.title} - arazi görünümü`}
-                        loading="lazy"
-                        className="size-full object-cover transition duration-700 ease-out group-hover:scale-[1.06]"
-                    />
-                </div>
+        <article
+            className="group flex h-full min-w-0 flex-col overflow-hidden rounded-3xl
+                border border-[#e8e1d6] bg-white shadow-sm hover:border-[#cab697]
+                hover:shadow-xl focus-within:border-[#a48454]
+                motion-safe:transition-[translate,border-color,box-shadow]
+                motion-safe:duration-300 motion-safe:hover:-translate-y-1"
+        >
+            <div className="relative bg-[#e9e7dc]">
+                <Link
+                    to={href}
+                    aria-label={`${property.title} · ${t("viewListing")}`}
+                    className="relative block overflow-hidden focus-visible:outline-2
+                        focus-visible:-outline-offset-4 focus-visible:outline-white"
+                >
+                    <div className="aspect-[1.4] overflow-hidden">
+                        {property.image ? (
+                            <img
+                                src={property.image}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="size-full object-cover motion-safe:transition-transform
+                                    motion-safe:duration-700 motion-safe:ease-out
+                                    motion-safe:group-hover:scale-105"
+                            />
+                        ) : (
+                            <div className="grid size-full place-items-center text-[#9a794f]">
+                                <LandPlot size={40} aria-hidden="true" />
+                            </div>
+                        )}
+                    </div>
 
-                {/* Görsel overlay */}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
+                    <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/75 via-transparent to-black/15" />
 
-                <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#191b17]/85 px-3 py-1.5 text-[10px] font-semibold text-white shadow-lg backdrop-blur-md">
-                        <LandPlot size={13} className="text-[#d2b184]" />
-                        {property.type || "Arsa"}
-                    </span>
+                    <div className="absolute left-4 right-16 top-4 flex flex-wrap gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#191b17]/90 px-3 py-1.5 text-xs font-semibold text-white shadow-sm">
+                            <LandPlot size={13} className="text-[#e1c69a]" aria-hidden="true" />
+                            {labels.type || t("land")}
+                        </span>
 
-                    {property.featured && (
-                        <span className="rounded-full bg-[#d2b184] px-3 py-1.5 text-[10px] font-bold text-[#24251e]">
-                            Öne Çıkan
+                        {property.featured && (
+                            <span className="rounded-full bg-[#e1c69a] px-3 py-1.5 text-xs font-semibold text-[#24251e]">
+                                {t("featured")}
+                            </span>
+                        )}
+                    </div>
+
+                    {property.address && (
+                        <span className="absolute bottom-4 left-4 right-16 flex items-center gap-1.5 text-xs font-medium text-white">
+                            <MapPin size={14} className="shrink-0 text-[#e1c69a]" aria-hidden="true" />
+                            <span className="truncate">{property.address}</span>
                         </span>
                     )}
-                </div>
 
-                <span className="absolute bottom-4 left-4 inline-flex max-w-[85%] items-center gap-1.5 truncate text-xs font-medium text-white">
-                    <MapPin size={14} className="shrink-0 text-[#e1c69a]" />
-                    <span className="truncate">{property.address}</span>
-                </span>
+                    <span
+                        className="absolute bottom-3 right-3 grid size-10 place-items-center
+                            rounded-full border border-white/40 bg-black/30 text-white
+                            backdrop-blur-sm transition-colors group-hover:border-[#e1c69a]
+                            group-hover:bg-[#e1c69a] group-hover:text-[#202119]"
+                    >
+                        <ArrowUpRight size={18} aria-hidden="true" />
+                    </span>
+                </Link>
 
-                <span className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full border border-white/30 bg-white/15 text-white backdrop-blur-md transition duration-300 group-hover:border-[#d2b184] group-hover:bg-[#d2b184] group-hover:text-[#202119]">
-                    <ArrowUpRight size={19} />
-                </span>
-            </Link>
+                <FavoriteButton
+                    propertyId={property.id}
+                    className="!absolute right-3 top-3 z-10"
+                />
+            </div>
 
-            {/* Kart içeriği */}
             <div className="flex flex-1 flex-col p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.12em] text-[#9a7b4d] uppercase">
-                        <span className="size-1.5 rounded-full bg-[#b99561]" />
-                        {property.transaction || "Satılık"}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#7b603b]">
+                        <span className="size-1.5 rounded-full bg-[#b99561]" aria-hidden="true" />
+                        {t("forSale")}
                     </span>
 
-                    {property.zoning && (
-                        <span className="rounded-lg bg-[#f5f3ed] px-2.5 py-1 text-[10px] font-medium text-[#6e6e61]">
-                            {property.zoning}
+                    {labels.zoning && (
+                        <span className="rounded-lg bg-[#f5f3ed] px-2.5 py-1 text-xs font-medium text-[#595a50]">
+                            {labels.zoning}
                         </span>
                     )}
                 </div>
 
-                <h3 className="mt-3 line-clamp-2 text-lg leading-7 font-semibold tracking-[-0.025em] text-[#272921] transition-colors group-hover:text-[#8c7046]">
+                <h3 className="mt-3 line-clamp-2 text-lg font-semibold leading-7 tracking-tight text-[#272921]">
                     {property.title}
                 </h3>
 
-                <div className="mt-5 flex items-center gap-3 rounded-xl bg-[#f8f7f3] px-3.5 py-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#e8e0d1] bg-white text-[#a48454]">
-                        <Ruler size={19} strokeWidth={1.7} />
-                    </span>
-
-                    <div className="min-w-0">
-                        <p className="text-[10px] font-medium tracking-wide text-[#89877e]">
-                            Toplam arazi alanı
-                        </p>
-
-                        <p className="mt-0.5 text-base font-semibold text-[#292b24]">
-                            {area.toLocaleString("tr-TR")}{" "}
-                            <span className="text-xs font-medium text-[#77776f]">
-                                m²
-                            </span>
-                        </p>
+                <dl className="mb-5 mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-[#f8f7f3] p-3.5">
+                    <div className="flex min-w-0 items-start gap-2">
+                        <Ruler size={16} className="mt-0.5 shrink-0 text-[#886a3d]" aria-hidden="true" />
+                        <div className="min-w-0">
+                            <dt className="text-xs text-[#625e53]">{t("totalLandArea")}</dt>
+                            <dd className="mt-1 break-words text-sm font-semibold text-[#292b24]">
+                                {hasArea ? `${area.toLocaleString("tr-TR")} m²` : "—"}
+                            </dd>
+                        </div>
                     </div>
 
-                    <div className="ml-auto text-right">
-                        <p className="text-[10px] text-[#89877e]">
-                            Metrekare fiyatı
-                        </p>
-
-                        <p className="mt-0.5 text-sm font-semibold text-[#55564e]">
-                            {area > 0
-                                ? `${Math.round(
-                                    Number(property.price) / area,
-                                ).toLocaleString("tr-TR")} AZN`
+                    <div className="min-w-0 text-right">
+                        <dt className="text-xs text-[#625e53]">{t("pricePerSquareMeter")}</dt>
+                        <dd className="mt-1 break-words text-sm font-semibold text-[#292b24]">
+                            {Number.isFinite(unitPrice)
+                                ? `${unitPrice.toLocaleString("tr-TR")} AZN`
                                 : "—"}
-                        </p>
+                        </dd>
                     </div>
-                </div>
+                </dl>
 
-                {/* Fiyat */}
-                <div className="mt-auto flex items-end justify-between gap-3 border-t border-[#eeece5] pt-5 mt-5">
+                {property.verified && (
+                    <p className="mb-4 flex items-center gap-1.5 text-xs font-medium text-[#53634a]">
+                        <ShieldCheck size={15} aria-hidden="true" />
+                        {t("verifiedListing")}
+                    </p>
+                )}
+
+                <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-[#eeece5] pt-4">
                     <div className="min-w-0">
-                        <p className="mb-1 text-[10px] font-medium tracking-wide text-[#89877e]">
-                            Satış fiyatı
-                        </p>
-
-                        <p className="text-xl font-bold tracking-[-0.035em] text-[#262820] sm:text-2xl">
-                            {formatPrice(property.price)}
-                            <span className="ml-1.5 text-xs font-semibold tracking-normal text-[#8b8a80]">
-                                AZN
-                            </span>
+                        <p className="text-xs text-[#625e53]">{t("salePrice")}</p>
+                        <p className="mt-1 break-words text-xl font-bold tracking-tight text-[#262820] sm:text-2xl">
+                            {hasPrice ? formatPrice(price) : "—"}
+                            {hasPrice && (
+                                <span className="ml-1.5 text-xs font-semibold tracking-normal text-[#625e53]">
+                                    AZN
+                                </span>
+                            )}
                         </p>
                     </div>
 
                     <Link
-                        to={`/properties/${property.id}`}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#252720] px-3.5 py-3 text-xs font-semibold text-white transition hover:bg-[#a48454] sm:px-4"
+                        to={href}
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl
+                            bg-[#252720] px-3.5 text-xs font-semibold text-white
+                            transition-colors hover:bg-[#514132] focus-visible:outline-2
+                            focus-visible:outline-offset-2 focus-visible:outline-[#745a42]"
                     >
-                        İncele
-                        <ArrowUpRight size={15} />
+                        {t("viewListing")}
+                        <ArrowUpRight size={15} aria-hidden="true" />
                     </Link>
                 </div>
-
-                {property.verified && (
-                    <p className="mt-4 flex items-center gap-1.5 text-[10px] text-[#7b806b]">
-                        <ShieldCheck size={14} />
-                        Doğrulanmış ilan
-                    </p>
-                )}
             </div>
         </article>
     );

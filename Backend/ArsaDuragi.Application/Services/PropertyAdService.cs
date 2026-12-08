@@ -227,8 +227,8 @@ public sealed class PropertyAdService : IPropertyAdService
 
         await _uow.SaveChangesAsync(ct);
 
-        await NotifyOwnerAsync(property, "Your listing was approved",
-            $"<p>Your listing <strong>{WebUtility.HtmlEncode(property.Title)}</strong> was approved and is now visible on ArsaDuragi.</p>", ct);
+        await NotifyOwnerAsync(property, "ArsaDuragi elanınız təsdiqləndi",
+            EmailContent.Notice($"<strong>{WebUtility.HtmlEncode(property.Title)}</strong> elanınız təsdiqləndi və artıq ArsaDuragi-də görünür."), ct);
 
         return _mapper.ToDetails(property);
     }
@@ -249,9 +249,9 @@ public sealed class PropertyAdService : IPropertyAdService
 
         await _uow.SaveChangesAsync(ct);
 
-        await NotifyOwnerAsync(property, "Your listing was rejected",
-            $"<p>Your listing <strong>{WebUtility.HtmlEncode(property.Title)}</strong> was rejected.</p>" +
-            $"<p>Reason: {WebUtility.HtmlEncode(property.RejectionReason)}</p>", ct);
+        await NotifyOwnerAsync(property, "ArsaDuragi elanınız rədd edildi",
+            EmailContent.Notice($"<strong>{WebUtility.HtmlEncode(property.Title)}</strong> elanınız rədd edildi.",
+                $"Səbəb: {WebUtility.HtmlEncode(property.RejectionReason)}"), ct);
 
         return _mapper.ToDetails(property);
     }

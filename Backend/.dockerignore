@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+ArsaDuragi.API/wwwroot/uploads/properties/*
+!ArsaDuragi.API/wwwroot/uploads/properties/.gitkeep

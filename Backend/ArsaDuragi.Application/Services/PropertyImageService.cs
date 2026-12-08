@@ -40,6 +40,7 @@ public sealed class PropertyImageService : IPropertyImageService
 
         var saved = new List<StoredFileResult>();
         var created = new List<PropertyImage>();
+        var nextOrder = property.Images.Count == 0 ? 0 : property.Images.Max(i => i.SortOrder) + 1;
         try
         {
             foreach (var file in files)
@@ -47,7 +48,7 @@ public sealed class PropertyImageService : IPropertyImageService
                 var stored = await _storage.SaveImageAsync(file.Content, file.FileName, $"properties/{property.Id}", ct);
                 saved.Add(stored);
 
-                var image = new PropertyImage { ImageUrl = stored.Url, ObjectKey = stored.ObjectKey };
+                var image = new PropertyImage { ImageUrl = stored.Url, ObjectKey = stored.ObjectKey, SortOrder = nextOrder++ };
                 property.Images.Add(image);
                 created.Add(image);
             }
@@ -119,8 +120,26 @@ public sealed class PropertyImageService : IPropertyImageService
         foreach (var image in property.Images) image.IsMain = image.Id == target.Id;
 
         await _uow.SaveChangesAsync(ct);
-        return property.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.Id).Select(_mapper.ToImage).ToList();
+        return Ordered(property);
     }
+
+    public async Task<IReadOnlyList<PropertyImageDto>> ReorderImagesAsync(int propertyId, IReadOnlyList<int> imageIds, CancellationToken ct = default)
+    {
+        var property = await LoadForWriteAsync(propertyId, ct);
+
+        var current = property.Images.Select(i => i.Id).OrderBy(id => id).ToList();
+        if (imageIds.Count != current.Count || !imageIds.OrderBy(id => id).SequenceEqual(current))
+            throw new BadRequestException("Send every image id of the listing exactly once, in the new order.");
+
+        for (var position = 0; position < imageIds.Count; position++)
+            property.Images.First(i => i.Id == imageIds[position]).SortOrder = position;
+
+        await _uow.SaveChangesAsync(ct);
+        return Ordered(property);
+    }
+
+    private IReadOnlyList<PropertyImageDto> Ordered(PropertyAd property)
+        => property.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).ThenBy(i => i.Id).Select(_mapper.ToImage).ToList();
 
     private async Task<PropertyAd> LoadForWriteAsync(int propertyId, CancellationToken ct)
     {

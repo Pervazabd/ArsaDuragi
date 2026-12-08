@@ -1,4 +1,6 @@
 using ArsaDuragi.Application.Interfaces.Repositories;
+using ArsaDuragi.Application.Interfaces.Services;
+using ArsaDuragi.Persistence.Services;
 using ArsaDuragi.Domain.Entities;
 using ArsaDuragi.Persistence.Context;
 using ArsaDuragi.Persistence.Repositories;
@@ -18,8 +20,18 @@ public static class DependencyInjection
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException("Connection string 'DefaultConnection' is missing. See README: Database setup.");
 
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+        // Database:Provider = SqlServer (default: LocalDB in development) or Postgres (production).
+        var provider = configuration["Database:Provider"];
+        if (string.Equals(provider, "Postgres", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddDbContext<AppDbContext, PostgresAppDbContext>(options =>
+                options.UseNpgsql(ConnectionStrings.ToNpgsql(connectionString), npgsql => npgsql.EnableRetryOnFailure()));
+        }
+        else
+        {
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+        }
 
         // AddIdentityCore (not AddIdentity): we only want users/roles/password hashing, NOT cookie authentication.
         services.AddIdentityCore<User>(options =>
@@ -54,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<ICityRepository, CityRepository>();
         services.AddScoped<IDistrictRepository, DistrictRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IVerificationCodeService, VerificationCodeService>();
+        services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
 
         services.AddScoped<DataSeeder>();
         return services;

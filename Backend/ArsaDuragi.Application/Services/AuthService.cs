@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Mail;
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.Auth;
 using ArsaDuragi.Application.Exceptions;
@@ -16,7 +15,7 @@ public sealed class AuthService : IAuthService
     private readonly IJwtService _jwt;
     private readonly IUnitOfWork _uow;
     private readonly IEmailService _email;
-    private readonly IRegistrationEmailToken _registrationEmailToken;
+    private readonly IVerificationCodeService _codes;
 
     public AuthService(
         IUserRepository users,
@@ -24,59 +23,90 @@ public sealed class AuthService : IAuthService
         IJwtService jwt,
         IUnitOfWork uow,
         IEmailService email,
-        IRegistrationEmailToken registrationEmailToken)
+        IVerificationCodeService codes)
     {
         _users = users;
         _refreshTokens = refreshTokens;
         _jwt = jwt;
         _uow = uow;
         _email = email;
-        _registrationEmailToken = registrationEmailToken;
+        _codes = codes;
     }
 
     public async Task RequestPasswordResetAsync(
-        EmailRequestDto dto, CancellationToken ct = default)
+    EmailRequestDto dto, CancellationToken ct = default)
     {
         var user = await _users.FindByEmailAsync(dto.Email.Trim(), ct);
         if (user?.Email is not { } email || user.PasswordHash is null)
             return;
 
-        var token = await _users.GeneratePasswordResetTokenAsync(user);
+        var code = await _codes.CreateAsync(VerificationPurpose.PasswordReset, user.Id, ct);
+        if (code is null)
+            return;
+
         await _email.SendAsync(
             email,
-            "ArsaDuragi — şifrəni sıfırla",
-            $"<p>Şifrənizi sıfırlamaq üçün bu tokeni 30 dəqiqə ərzində daxil edin.</p><p>{WebUtility.HtmlEncode(token)}</p>",
+            "ArsaDuragi şifrə sıfırlama kodu",
+            EmailContent.Code("ArsaDuragi hesabınızın şifrəsini sıfırlamaq üçün sorğu aldıq.", code),
             ct);
     }
 
     public async Task ResetPasswordAsync(
-        ResetPasswordDto dto, CancellationToken ct = default)
+    ResetPasswordDto dto, CancellationToken ct = default)
     {
-        const string invalid = "Password reset failed. Check the token and password requirements.";
+        const string invalid =
+            "Password reset failed. Check the reset code and password requirements.";
+
         var user = await _users.FindByEmailAsync(dto.Email.Trim(), ct)
                    ?? throw new BadRequestException(invalid);
 
-        // Identity saves the password change and the tracked token revocations together.
+        if (!await _codes.VerifyAsync(VerificationPurpose.PasswordReset, user.Id, dto.Token.Trim(), ct))
+            throw new BadRequestException(invalid);
+
+        // The e-mailed code proved ownership of the address; Identity's own token is created and used right here.
+        var identityToken = await _users.GeneratePasswordResetTokenAsync(user);
+
+        // Identity saves the changed password and the tracked token revocations together.
         await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
-        var result = await _users.ResetPasswordAsync(user, dto.Token.Trim(), dto.NewPassword);
+        var result = await _users.ResetPasswordAsync(user, identityToken, dto.NewPassword);
 
         if (!result.Succeeded)
             throw new BadRequestException(invalid, result.Errors);
+
+        await _codes.ConsumeAsync(VerificationPurpose.PasswordReset, user.Id, ct);
     }
 
     public async Task RequestRegistrationVerificationAsync(
-        EmailRequestDto dto, CancellationToken ct = default)
+    EmailRequestDto dto, CancellationToken ct = default)
     {
         var email = NormalizeGmail(dto.Email);
         if (await _users.FindByEmailAsync(email, ct) is not null)
             return;
 
-        var token = _registrationEmailToken.Create(email);
+        var code = await _codes.CreateAsync(VerificationPurpose.Registration, email, ct);
+        if (code is null)
+            return;
+
         await _email.SendAsync(
             email,
-            "ArsaDuragi — Gmail ünvanını təsdiqlə",
-            $"<p>Qeydiyyatı tamamlamaq üçün bu tokeni 30 dəqiqə ərzində daxil edin.</p><p>{WebUtility.HtmlEncode(token)}</p>",
+            "ArsaDuragi qeydiyyat təsdiq kodu",
+            EmailContent.Code("ArsaDuragi-də qeydiyyatı tamamlamaq üçün e-poçt ünvanınızı təsdiqləyin.", code),
             ct);
+    }
+
+    public async Task VerifyRegistrationCodeAsync(VerifyCodeDto dto, CancellationToken ct = default)
+    {
+        var email = NormalizeGmail(dto.Email);
+        if (!await _codes.VerifyAsync(VerificationPurpose.Registration, email, dto.Code.Trim(), ct))
+            throw new BadRequestException("Invalid or expired Gmail verification code.");
+    }
+
+    public async Task VerifyPasswordResetCodeAsync(VerifyCodeDto dto, CancellationToken ct = default)
+    {
+        const string invalid = "Invalid or expired password reset code.";
+        var user = await _users.FindByEmailAsync(dto.Email.Trim(), ct) ?? throw new BadRequestException(invalid);
+        if (!await _codes.VerifyAsync(VerificationPurpose.PasswordReset, user.Id, dto.Code.Trim(), ct))
+            throw new BadRequestException(invalid);
     }
 
     public async Task<AuthResponseDto> RegisterAsync(
@@ -84,9 +114,9 @@ public sealed class AuthService : IAuthService
     {
         var email = NormalizeGmail(dto.Email);
         if (string.IsNullOrWhiteSpace(dto.VerificationToken) ||
-            !_registrationEmailToken.IsValid(email, dto.VerificationToken.Trim()))
+            !await _codes.VerifyAsync(VerificationPurpose.Registration, email, dto.VerificationToken.Trim(), ct))
         {
-            throw new BadRequestException("Invalid or expired registration verification token.");
+            throw new BadRequestException("Invalid or expired Gmail verification code.");
         }
 
         if (await _users.FindByEmailAsync(email, ct) is not null)
@@ -107,6 +137,7 @@ public sealed class AuthService : IAuthService
             throw new BadRequestException("Registration failed.", result.Errors);
 
         await _users.AddToRoleAsync(user, Roles.User);
+        await _codes.ConsumeAsync(VerificationPurpose.Registration, email, ct);
         return await IssueTokensAsync(user, rotatedFrom: null, ct);
     }
 
@@ -129,6 +160,9 @@ public sealed class AuthService : IAuthService
     public async Task<AuthResponseDto> RefreshAsync(
         RefreshTokenRequestDto dto, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(dto.RefreshToken))
+            throw new UnauthorizedException("Refresh token is missing. Please log in again.");
+
         var hash = _jwt.HashToken(dto.RefreshToken);
         var stored = await _refreshTokens.GetByHashAsync(hash, ct)
                      ?? throw new UnauthorizedException("Invalid refresh token.");
@@ -172,14 +206,14 @@ public sealed class AuthService : IAuthService
 
     private static string NormalizeGmail(string value)
     {
-        var email = value.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out var address) ||
-            address.Address != email || address.Host != "gmail.com")
+        try
+        {
+            return GmailAddress.Normalize(value);
+        }
+        catch (BadRequestException)
         {
             throw new BadRequestException("Registration requires a valid @gmail.com address.");
         }
-
-        return email;
     }
 
     private async Task<AuthResponseDto> IssueTokensAsync(

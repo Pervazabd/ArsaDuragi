@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -8,6 +9,7 @@ using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.Interfaces.Services;
 using ArsaDuragi.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -25,11 +27,18 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.Configure<ModerationOptions>(configuration.GetSection(ModerationOptions.SectionName));
+        services.Configure<ArsaDuragi.Application.Services.ContactOptions>(options =>
+        {
+            configuration.GetSection(ArsaDuragi.Application.Services.ContactOptions.SectionName).Bind(options);
+            // By default the admin account's address gets a copy of every contact message.
+            if (string.IsNullOrWhiteSpace(options.NotifyEmail)) options.NotifyEmail = configuration["Seed:AdminEmail"];
+        });
 
         AddControllers(services);
         AddJwtAuthentication(services, configuration);
         services.AddAuthorization();
         AddCors(services, configuration);
+        AddForwardedHeaders(services, configuration);
         AddRateLimiting(services, configuration);
         AddSwagger(services);
 
@@ -103,7 +112,42 @@ public static class ServiceCollectionExtensions
             : new[] { "http://localhost:5173" }; // default Vite dev server
 
         services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
-            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+            // AllowCredentials: the browser must send the HttpOnly refresh-token cookie to /api/auth/refresh.
+            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+    }
+
+    /// <summary>
+    /// Behind nginx / IIS / a load balancer every request seems to come from the proxy's IP, so the per-IP
+    /// login rate limit would be shared by all visitors. With ForwardedHeaders:Enabled=true the real client IP is
+    /// read from X-Forwarded-For, but only when the request comes from a trusted proxy (loopback by default,
+    /// plus ForwardedHeaders:KnownProxies) - otherwise anyone could fake the header to dodge the limit.
+    /// </summary>
+    private static void AddForwardedHeaders(IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+
+            // On platforms such as Render the API is reachable only through the platform's load balancer,
+            // whose addresses are not published: trust it, so HTTPS (Secure cookies) and the caller's IP are seen.
+            if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
+            {
+                options.KnownNetworks.Clear();
+                options.KnownProxies.Clear();
+            }
+            foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
+            {
+                if (IPAddress.TryParse(proxy, out var address)) options.KnownProxies.Add(address);
+            }
+
+            // e.g. "172.16.0.0/12" for a proxy container on a Docker network
+            foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
+            {
+                var parts = network.Split('/');
+                if (parts.Length == 2 && IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var length))
+                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, length));
+            }
+        });
     }
 
     private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)

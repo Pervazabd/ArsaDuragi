@@ -1,85 +1,168 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ArrowLeft,
     Check,
+    ChevronLeft,
+    ChevronRight,
+    ImageOff,
     LandPlot,
     MapPin,
     Route,
     Ruler,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { formatPrice } from "../data/properties.js";
+import { formatPrice } from "../utils/format.js";
 import { apiRequest } from "../services/api.js";
+import Reveal from "../components/Reveal.jsx";
+import FavoriteButton from "../components/FavoriteButton.jsx";
+import { siteInfo } from "../data/siteInfo.js";
+import { useI18n } from "../i18n/i18nCore.js";
+import { format, propertyLabels } from "../i18n/listingTranslations.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
+
+/** Main photo first (the API already orders them), falling back to the single list image. */
+function photosOf(property) {
+    const urls = (property.images ?? []).map((image) => image.url).filter(Boolean);
+    if (urls.length) return urls;
+    return property.image ? [property.image] : [];
+}
+
+function Gallery({ property, t }) {
+    const photos = photosOf(property);
+    const [current, setCurrent] = useState(0);
+    const index = Math.min(current, Math.max(photos.length - 1, 0));
+    const count = photos.length;
+
+    const move = (step) => setCurrent((index + step + count) % count);
+
+    return (
+        <div>
+            <div className="relative aspect-[1.35] overflow-hidden bg-sand">
+                {count ? (
+                    <img
+                        key={photos[index]}
+                        className="size-full object-cover"
+                        src={photos[index]}
+                        alt={format(t("photoAlt"), { title: property.title, index: index + 1 })}
+                        fetchPriority={index === 0 ? "high" : "auto"}
+                    />
+                ) : (
+                    <div className="grid size-full place-items-center text-muted">
+                        <ImageOff size={40} aria-hidden="true" />
+                    </div>
+                )}
+
+                <span className="absolute top-5 left-5 inline-flex items-center gap-2 rounded-full bg-coal-dark/90 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
+                    <LandPlot size={15} className="text-[#d2b184]" />
+                    {t("landForSale")}
+                </span>
+
+                <FavoriteButton propertyId={property.id} className="!absolute top-4 right-4 z-10" />
+
+                {count > 1 && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => move(-1)}
+                            aria-label={t("previousPhoto")}
+                            className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-coal shadow hover:bg-white"
+                        >
+                            <ChevronLeft size={20} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => move(1)}
+                            aria-label={t("nextPhoto")}
+                            className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-coal shadow hover:bg-white"
+                        >
+                            <ChevronRight size={20} />
+                        </button>
+                        <span className="absolute right-4 bottom-4 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
+                            {index + 1} / {count}
+                        </span>
+                    </>
+                )}
+            </div>
+
+            {count > 1 && (
+                <div className="flex gap-2 overflow-x-auto px-5 pt-4 sm:px-6">
+                    {photos.map((url, photoIndex) => (
+                        <button
+                            key={url}
+                            type="button"
+                            onClick={() => setCurrent(photoIndex)}
+                            aria-label={format(t("showPhoto"), { index: photoIndex + 1 })}
+                            aria-current={photoIndex === index}
+                            className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition ${photoIndex === index ? "border-ochre" : "border-transparent opacity-70 hover:opacity-100"}`}
+                        >
+                            <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 function PropertyDetailsPage() {
     const { id } = useParams();
-
-    const [property, setProperty] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    const { t } = useI18n();
+    const [result, setResult] = useState({ id: null, property: null, error: "" });
 
     useEffect(() => {
         let cancelled = false;
 
-        async function loadProperty() {
-            setLoading(true);
-            setError("");
-
-            try {
-                const data = await apiRequest(
-                    `/properties/${encodeURIComponent(id)}`,
-                    { auth: false }
-                );
-
-                if (!cancelled) {
-                    setProperty(data);
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    setError(err.message || "Elan yüklənə bilmədi.");
-                }
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        loadProperty();
+        apiRequest(`/properties/${encodeURIComponent(id)}`, { auth: false })
+            .then((data) => {
+                if (!cancelled) setResult({ id, property: data, error: "" });
+            })
+            .catch((err) => {
+                if (!cancelled) setResult({ id, property: null, error: err.status === 404 ? "" : err.message });
+            });
 
         return () => {
             cancelled = true;
         };
     }, [id]);
 
+    const loading = result.id !== id;
+    const { property, error } = result;
+    usePageTitle(property?.title);
+
     if (loading) {
         return (
-            <section className="mx-auto flex min-h-[60vh] max-w-7xl items-center justify-center px-5">
-                <p className="text-sm font-medium text-muted">
-                    Elan yüklənir...
-                </p>
-            </section>
+            <Reveal
+                as="section"
+                className="mx-auto flex min-h-[60vh] max-w-7xl items-center justify-center px-5"
+            >
+                <p className="text-sm font-medium text-muted">{t("listingLoading")}</p>
+            </Reveal>
         );
     }
 
     if (error || !property) {
         return (
-            <section className="mx-auto flex min-h-[60vh] max-w-7xl flex-col items-center justify-center px-5 text-center">
+            <Reveal
+                as="section"
+                className="mx-auto flex min-h-[60vh] max-w-7xl flex-col items-center justify-center px-5 text-center"
+            >
                 <span className="text-sm font-semibold tracking-[0.2em] text-ochre uppercase">
-                    Elan tapılmadı
+                    {t("listingNotFound")}
                 </span>
                 <h1 className="mt-3 font-display text-4xl text-ink">
-                    {error || "Bu elan artıq mövcud deyil."}
+                    {error || t("listingGone")}
                 </h1>
                 <Link
                     className="mt-6 rounded-xl bg-coal px-5 py-3 text-sm font-semibold text-white"
                     to="/properties"
                 >
-                    Elanlara qayıt
+                    {t("backToListings")}
                 </Link>
-            </section>
+            </Reveal>
         );
     }
+
+    const labels = propertyLabels(t, property);
 
     return (
         <article className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-12">
@@ -88,53 +171,42 @@ function PropertyDetailsPage() {
                 to="/properties"
             >
                 <ArrowLeft size={17} />
-                Bütün elanlara qayıt
+                {t("backToListings")}
             </Link>
 
             <div className="grid gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.8fr)]">
-                <div className="overflow-hidden rounded-2xl border border-ink/10 bg-surface">
-                    <div className="relative aspect-[1.35] overflow-hidden bg-sand">
-                        <img
-                            className="size-full object-cover"
-                            src={property.image}
-                            alt={`${property.title} arazi görünüşü`}
-                            fetchPriority="high"
-                        />
-                        <span className="absolute top-5 left-5 inline-flex items-center gap-2 rounded-full bg-coal-dark/90 px-4 py-2 text-xs font-semibold text-white backdrop-blur">
-                            <LandPlot size={15} className="text-[#d2b184]" />
-                            Satılıq torpaq
-                        </span>
-                    </div>
+                <Reveal className="overflow-hidden rounded-2xl border border-ink/10 bg-surface">
+                    <Gallery key={property.id} property={property} t={t} />
 
                     <div className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
                         <div className="rounded-xl bg-[#d9d5ce] p-4">
-                            <p className="text-xs text-muted">Torpaq sahəsi</p>
+                            <p className="text-xs text-muted">{t("landArea")}</p>
                             <p className="mt-2 flex items-center gap-2 font-semibold text-ink">
                                 <Ruler size={17} className="text-ochre" />
-                                {property.area?.toLocaleString("az-AZ")} m²
+                                {formatPrice(property.area)} m²
                             </p>
                         </div>
 
                         <div className="rounded-xl bg-[#d9d5ce] p-4">
-                            <p className="text-xs text-muted">Təyinat</p>
-                            <p className="mt-2 font-semibold text-ink">
-                                {property.zoning}
-                            </p>
+                            <p className="text-xs text-muted">{t("zoningLabel")}</p>
+                            <p className="mt-2 font-semibold text-ink">{labels.zoning}</p>
                         </div>
 
                         <div className="rounded-xl bg-[#d9d5ce] p-4">
-                            <p className="text-xs text-muted">Torpağın quruluşu</p>
-                            <p className="mt-2 font-semibold text-ink">
-                                {property.terrain}
-                            </p>
+                            <p className="text-xs text-muted">{t("terrainLabel")}</p>
+                            <p className="mt-2 font-semibold text-ink">{labels.terrain}</p>
                         </div>
                     </div>
-                </div>
+                </Reveal>
 
-                <aside className="h-fit rounded-2xl border border-ink/10 bg-surface p-5 sm:p-7">
+                <Reveal
+                    as="aside"
+                    delay={120}
+                    className="h-fit rounded-2xl border border-ink/10 bg-surface p-5 sm:p-7"
+                >
                     <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-ochre uppercase">
                         <span className="size-2 rounded-full bg-ochre" />
-                        Satılıq torpaq
+                        {t("landForSale")}
                     </span>
 
                     <h1 className="mt-3 font-display text-3xl leading-tight font-medium text-ink sm:text-4xl">
@@ -147,7 +219,7 @@ function PropertyDetailsPage() {
                     </p>
 
                     <div className="mt-6 border-y border-ink/10 py-5">
-                        <p className="text-xs text-muted">Satış qiyməti</p>
+                        <p className="text-xs text-muted">{t("salePrice")}</p>
                         <p className="mt-1 text-3xl font-bold tracking-[-0.03em] text-coal">
                             {formatPrice(property.price)}
                             <span className="ml-2 text-sm font-semibold tracking-normal text-muted">
@@ -158,32 +230,27 @@ function PropertyDetailsPage() {
                             {formatPrice(
                                 Math.round(
                                     property.pricePerSquareMeter ??
-                                    property.price / property.area
-                                )
+                                    property.price / property.area,
+                                ),
                             )}{" "}
-                            AZN / m²
+                            {t("perSquareMeter")}
                         </p>
                     </div>
 
-                    <p className="mt-5 text-sm leading-7 text-muted">
+                    <p className="mt-5 text-sm leading-7 whitespace-pre-line text-muted">
                         {property.description}
                     </p>
 
                     <div className="mt-6 rounded-xl border border-ink/10 bg-[#d9d5ce] p-4">
-                        <p className="text-xs font-semibold text-ink">
-                            Yol və infrastruktur
-                        </p>
+                        <p className="text-xs font-semibold text-ink">{t("roadAndUtilities")}</p>
 
                         <p className="mt-3 flex items-start gap-2 text-sm text-muted">
-                            <Route
-                                size={16}
-                                className="mt-0.5 shrink-0 text-ochre"
-                            />
-                            {property.roadAccess}
+                            <Route size={16} className="mt-0.5 shrink-0 text-ochre" />
+                            {labels.roadAccess}
                         </p>
 
                         <div className="mt-3 flex flex-wrap gap-2">
-                            {(property.utilities || []).map((utility) => (
+                            {labels.utilities.map((utility) => (
                                 <span
                                     className="inline-flex items-center gap-1.5 rounded-lg border border-ink/10 bg-surface px-2.5 py-1.5 text-xs text-coal"
                                     key={utility}
@@ -197,11 +264,11 @@ function PropertyDetailsPage() {
 
                     <a
                         className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-coal px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-coal-dark"
-                        href="tel:+994501234567"
+                        href={`tel:${siteInfo.phoneLink}`}
                     >
-                        Torpaq haqqında məlumat al
+                        {t("askAboutLand")}
                     </a>
-                </aside>
+                </Reveal>
             </div>
         </article>
     );

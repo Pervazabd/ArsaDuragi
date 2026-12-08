@@ -3,7 +3,7 @@ using ArsaDuragi.Application.Common;
 namespace ArsaDuragi.Application.Interfaces.Storage;
 
 /// <summary>
-/// Storage abstraction. Today the only implementation is local disk (wwwroot/uploads).
+/// Storage abstraction: local disk (wwwroot/uploads, development) or an S3-compatible bucket (Cloudflare R2, production).
 /// The Application layer only talks to this interface, so the storage can change without touching business logic.
 /// </summary>
 public interface IFileStorageService
