@@ -9,8 +9,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.4" />
-    <!-- Resizes uploaded photos and re-encodes them as WebP (Six Labors Split License: free below 1M USD annual revenue). -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+    <!-- Resizes uploaded photos and re-encodes them as WebP. MIT licence; 4.148.0+ fixes CVE-2026-58641. -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <!-- Native Skia for Linux (Azure App Service) without fontconfig or other system libraries. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.1.2" />
   </ItemGroup>
 </Project>
