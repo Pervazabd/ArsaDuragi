@@ -5,6 +5,9 @@ using ArsaDuragi.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// On Azure App Service only: persistent upload/key folders, trusted front end, longer SQL connect timeout.
+builder.Configuration.AddAppServiceDefaults();
+
 // Each layer registers its own services (dependency injection). Program.cs only wires the layers together.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
