@@ -2,14 +2,13 @@ using System.Text.RegularExpressions;
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Application.Interfaces.Storage;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace ArsaDuragi.Infrastructure.FileStorage;
 
 /// <summary>
-/// Stores images on local disk under wwwroot/uploads/properties/{propertyId}/{random-guid}-full.webp (+ -thumb.webp).
+/// Stores images on local disk under FileStorage:RootPath/properties/{propertyId}/{random-guid}-full.webp (+ -thumb.webp).
 /// Security rules: the uploaded file NAME is never used; the real file signature is checked; size is enforced while
 /// reading; the photo is re-encoded (nothing but the picture survives); paths are verified to stay inside the root.
 /// </summary>
@@ -19,14 +18,12 @@ public sealed class LocalFileStorageService : IFileStorageService
     private static readonly Regex SafeFolder = new("^[a-z0-9]+(/[a-z0-9_-]+)*$", RegexOptions.Compiled);
 
     private readonly FileStorageOptions _options;
-    private readonly IHttpContextAccessor _http;
     private readonly string _root;
 
-    public LocalFileStorageService(IOptions<FileStorageOptions> options, IHostEnvironment env, IHttpContextAccessor http)
+    public LocalFileStorageService(IOptions<FileStorageOptions> options, IHostEnvironment env)
     {
         _options = options.Value;
-        _http = http;
-        _root = Path.GetFullPath(Path.Combine(env.ContentRootPath, _options.RootPath));
+        _root = _options.ResolveRoot(env.ContentRootPath);
     }
 
     public async Task<StoredFileResult> SaveImageAsync(Stream content, string originalFileName, string folder, CancellationToken ct = default)
@@ -101,8 +98,8 @@ public sealed class LocalFileStorageService : IFileStorageService
         if (!string.IsNullOrWhiteSpace(_options.PublicBaseUrl))
             return _options.PublicBaseUrl.TrimEnd('/') + path;
 
-        var request = _http.HttpContext?.Request;
-        return request is null ? path : $"{request.Scheme}://{request.Host}{request.PathBase}{path}";
+        // Relative on purpose: no host name is baked into the URL, so it works on every domain the site is served from.
+        return path;
     }
 
     /// <summary>Maps an object key to a disk path and makes sure it cannot escape the upload root (path traversal).</summary>

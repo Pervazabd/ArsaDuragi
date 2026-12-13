@@ -1,7 +1,6 @@
 using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.Exceptions;
 using ArsaDuragi.Infrastructure.FileStorage;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -25,7 +24,7 @@ public class ImageStorageTests : IDisposable
         Directory.CreateDirectory(_root);
         var env = new Mock<IHostEnvironment>();
         env.SetupGet(e => e.ContentRootPath).Returns(_root);
-        _storage = new LocalFileStorageService(Options.Create(new FileStorageOptions()), env.Object, new HttpContextAccessor());
+        _storage = new LocalFileStorageService(Options.Create(new FileStorageOptions()), env.Object);
     }
 
     [Fact]
@@ -140,6 +139,32 @@ public class ImageStorageTests : IDisposable
     public void Public_url_keeps_absolute_urls_and_relative_paths_without_request(string input, string expected)
     {
         Assert.Equal(expected, _storage.GetPublicUrl(input));
+    }
+
+    [Fact]
+    public async Task Absolute_root_path_outside_the_app_is_used_as_is()
+    {
+        var outside = Path.Combine(_root, "persistent", "uploads");
+        var env = new Mock<IHostEnvironment>();
+        env.SetupGet(e => e.ContentRootPath).Returns(Path.Combine(_root, "app"));
+        var storage = new LocalFileStorageService(Options.Create(new FileStorageOptions { RootPath = outside }), env.Object);
+
+        var saved = await storage.SaveImageAsync(new MemoryStream(Jpeg), "a.jpg", "properties/3");
+
+        Assert.True(File.Exists(Path.Combine(outside, saved.ObjectKey.Replace('/', Path.DirectorySeparatorChar))));
+        Assert.False(Directory.Exists(Path.Combine(_root, "app")));
+        Assert.StartsWith("/uploads/properties/3/", saved.Url);
+    }
+
+    [Fact]
+    public void Public_url_uses_the_configured_base_url_when_set()
+    {
+        var env = new Mock<IHostEnvironment>();
+        env.SetupGet(e => e.ContentRootPath).Returns(_root);
+        var storage = new LocalFileStorageService(
+            Options.Create(new FileStorageOptions { PublicBaseUrl = "https://cdn.example.test/" }), env.Object);
+
+        Assert.Equal("https://cdn.example.test/uploads/properties/1/a.webp", storage.GetPublicUrl("/uploads/properties/1/a.webp"));
     }
 
     public void Dispose()
