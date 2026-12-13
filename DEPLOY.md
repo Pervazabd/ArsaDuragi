@@ -1,5 +1,7 @@
 # ArsaDuragi — Canlıya alma rehberi
 
+> Azure App Service + Azure SQL ile tek sunucuda kurulum için: [DEPLOY-AZURE.md](DEPLOY-AZURE.md)
+
 Kurulum: **Cloudflare Pages** (site) → **Render** (API, Starter $7/ay) → **Neon** (PostgreSQL, ücretsiz) + **Cloudflare R2** (fotoğraflar, ücretsiz).
 
 ```
