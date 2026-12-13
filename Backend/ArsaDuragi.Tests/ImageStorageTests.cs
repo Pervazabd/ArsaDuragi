@@ -53,6 +53,41 @@ public class ImageStorageTests : IDisposable
         Assert.Equal((300, 200), TestImages.SizeOf(await File.ReadAllBytesAsync(DiskPath(small.ObjectKey))));
     }
 
+    [Theory]
+    [InlineData((ushort)6)] // phone held upright: stored sideways, "rotate 90 clockwise"
+    [InlineData((ushort)8)] // "rotate 90 anticlockwise"
+    [InlineData((ushort)5)] // transpose
+    public async Task Exif_rotation_is_applied_to_the_pixels_and_exif_is_removed(ushort orientation)
+    {
+        var sideways = TestImages.WithExifOrientation(TestImages.Jpeg(80, 40), orientation);
+        Assert.Equal((80, 40), TestImages.SizeOf(TestImages.Jpeg(80, 40)));
+
+        var saved = await _storage.SaveImageAsync(new MemoryStream(sideways), "phone.jpg", "properties/7");
+        var stored = await File.ReadAllBytesAsync(DiskPath(saved.ObjectKey));
+
+        Assert.Equal((40, 80), TestImages.SizeOf(stored)); // now upright
+        Assert.Equal(-1, stored.AsSpan().IndexOf("Exif"u8)); // no EXIF block survives re-encoding
+    }
+
+    [Fact]
+    public async Task Exif_without_rotation_keeps_the_size()
+    {
+        var plain = TestImages.WithExifOrientation(TestImages.Jpeg(80, 40), 1);
+
+        var saved = await _storage.SaveImageAsync(new MemoryStream(plain), "plain.jpg", "properties/7");
+
+        Assert.Equal((80, 40), TestImages.SizeOf(await File.ReadAllBytesAsync(DiskPath(saved.ObjectKey))));
+    }
+
+    [Fact]
+    public async Task A_truncated_photo_is_rejected()
+    {
+        var jpeg = TestImages.Jpeg(400, 300);
+        var truncated = jpeg.Take(jpeg.Length / 2).ToArray();
+
+        await Assert.ThrowsAsync<BadRequestException>(() => _storage.SaveImageAsync(new MemoryStream(truncated), "half.jpg", "properties/7"));
+    }
+
     [Fact]
     public async Task A_file_with_an_image_header_but_broken_content_is_rejected()
     {

@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     - Frontend: npm ci, tests, production build (the site calls the API on the same host under /api).
-    - Backend: tests, dotnet publish (framework-dependent, .NET 8).
+    - Backend: tests, dotnet publish for linux-x64 (framework-dependent, .NET 8): only the native libraries
+      Azure App Service (Linux) needs are packed, not those of every other platform.
     - Package: the published API at the archive root, the React build under wwwroot/.
     - Never packed: uploaded photos, appsettings.Development.json, .env files, user secrets, keys, certificates.
     - The finished archive is opened again and checked: required files present, forbidden files absent,
@@ -98,7 +99,9 @@ if (-not $SkipTests) { Invoke-Step 'Backend: tests' { dotnet test $solution -c R
 $publishDir = Join-Path $OutputDir 'publish'
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 New-Item -ItemType Directory -Force $publishDir | Out-Null
-Invoke-Step 'Backend: publish' { dotnet publish $apiProject -c Release -o $publishDir -p:UseAppHost=false }
+Invoke-Step 'Backend: publish' {
+    dotnet publish $apiProject -c Release -o $publishDir -r linux-x64 --self-contained false -p:UseAppHost=false
+}
 $publishDir = (Resolve-Path $publishDir).Path
 
 # --- assemble ---------------------------------------------------------------------------------------------------
@@ -150,12 +153,15 @@ $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
 try {
     $names = @($archive.Entries | ForEach-Object { $_.FullName })
 
-    foreach ($required in @('ArsaDuragi.API.dll', 'ArsaDuragi.API.runtimeconfig.json', 'appsettings.json', 'wwwroot/index.html')) {
+    # libSkiaSharp.so: image processing on Azure App Service (Linux x64).
+    foreach ($required in @('ArsaDuragi.API.dll', 'ArsaDuragi.API.runtimeconfig.json', 'appsettings.json', 'wwwroot/index.html',
+                            'libSkiaSharp.so')) {
         if ($names -notcontains $required) { $problems.Add("missing: $required") }
     }
     if (-not ($names | Where-Object { $_ -like 'wwwroot/assets/*.js' })) { $problems.Add('missing: wwwroot/assets/*.js') }
 
-    $forbidden = '(^|/)\.env(\.|$)|\.user$|(^|/)secrets\.json$|\.(pfx|pem|key|p12)$|^wwwroot/uploads/|appsettings\.Development\.json$|\\'
+    # Windows / macOS native libraries mean the publish was not for linux-x64.
+    $forbidden = '(^|/)\.env(\.|$)|\.user$|(^|/)secrets\.json$|\.(pfx|pem|key|p12)$|^wwwroot/uploads/|appsettings\.Development\.json$|\\|libSkiaSharp\.(dll|dylib)$'
     foreach ($name in $names) {
         if ($name -match $forbidden) { $problems.Add("must not be packed: $name") }
     }
