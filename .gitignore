@@ -1,3 +1,5 @@
 .env
 .claude/launch.json
 /.vs/
+# deploy packages (deploy/build-zip.ps1)
+/artifacts/
