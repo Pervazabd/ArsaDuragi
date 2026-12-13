@@ -15,6 +15,11 @@ export default defineConfig({
         target: 'http://localhost:5080',
         changeOrigin: true,
       },
+      // uploaded photos have relative URLs (/uploads/...), served by the API
+      '/uploads': {
+        target: 'http://localhost:5080',
+        changeOrigin: true,
+      },
       '/sitemap.xml': {
         target: 'http://localhost:5080',
         changeOrigin: true,

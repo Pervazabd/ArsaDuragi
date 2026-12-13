@@ -1,7 +1,10 @@
 using ArsaDuragi.API.Middlewares;
+using ArsaDuragi.Infrastructure.FileStorage;
 using ArsaDuragi.Persistence.Context;
 using ArsaDuragi.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 
 namespace ArsaDuragi.API.Extensions;
 
@@ -50,11 +53,10 @@ public static class ApplicationBuilderExtensions
         if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
             app.UseHttpsRedirection();
 
-        // Local image storage: wwwroot/uploads/** is served as static files.
-        Directory.CreateDirectory(Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads", "properties"));
+        MapLocalUploads(app);
         app.UseStaticFiles(new StaticFileOptions
         {
-            // Tell browsers never to "guess" a different content type for an uploaded file.
+            // Tell browsers never to "guess" a different content type.
             OnPrepareResponse = ctx => ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff"
         });
 
@@ -75,5 +77,40 @@ public static class ApplicationBuilderExtensions
 
         app.MapControllers();
         return app;
+    }
+
+    /// <summary>
+    /// Local image storage: FileStorage:RootPath (which may live outside the app, e.g. /home/data/uploads on Azure)
+    /// is served under FileStorage:RequestPath. Anything under that path that is not a stored file is a 404:
+    /// it never falls through to the API or to the website.
+    /// </summary>
+    private static void MapLocalUploads(WebApplication app)
+    {
+        if (string.Equals(app.Configuration["FileStorage:Provider"], "S3", StringComparison.OrdinalIgnoreCase))
+            return; // photos are served by the bucket
+
+        var options = app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value;
+        var root = options.ResolveRoot(app.Environment.ContentRootPath);
+        Directory.CreateDirectory(Path.Combine(root, "properties"));
+
+        app.Map(new PathString("/" + options.RequestPath.Trim('/')), uploads =>
+        {
+            uploads.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(root),
+                OnPrepareResponse = ctx =>
+                {
+                    var headers = ctx.Context.Response.Headers;
+                    headers["X-Content-Type-Options"] = "nosniff";
+                    // Every upload gets a new random file name that is never reused, so browsers may keep it for a year.
+                    headers.CacheControl = "public, max-age=31536000, immutable";
+                }
+            });
+            uploads.Run(context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            });
+        });
     }
 }

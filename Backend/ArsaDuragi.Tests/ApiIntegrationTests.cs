@@ -626,15 +626,20 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         var images = await Data<List<PropertyImageDto>>(upload);
         Assert.Single(images);
         Assert.True(images[0].IsMain);
-        Assert.Contains($"/uploads/properties/{created.Id}/", images[0].Url);
+        Assert.StartsWith($"/uploads/properties/{created.Id}/", images[0].Url); // relative: works on any domain
 
         // the stored file is served as a static file with the anti-sniffing header
-        var served = await Anonymous().GetAsync(new Uri(images[0].Url).AbsolutePath);
+        var served = await Anonymous().GetAsync(images[0].Url);
         Assert.Equal(HttpStatusCode.OK, served.StatusCode);
         Assert.Equal("image/webp", served.Content.Headers.ContentType?.MediaType); // uploads are re-encoded as WebP
         Assert.EndsWith("-thumb.webp", images[0].ThumbnailUrl);
-        Assert.Equal(HttpStatusCode.OK, (await Anonymous().GetAsync(new Uri(images[0].ThumbnailUrl).AbsolutePath)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous().GetAsync(images[0].ThumbnailUrl)).StatusCode);
         Assert.Contains("nosniff", served.Headers.GetValues("X-Content-Type-Options"));
+        Assert.Contains("immutable", served.Headers.CacheControl?.ToString());
+
+        // an unknown upload path is a plain 404 (never the website or an API response)
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/uploads/properties/0/missing-full.webp")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/uploads/no-such-folder")).StatusCode);
 
         // a second image can be moved in front of the first (the main image still comes first in the gallery)
         var second = new MultipartFormDataContent();
@@ -661,7 +666,7 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
 
         // admin can delete the image; the file disappears from disk and from the URL
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/properties/{created.Id}/images/{images[0].Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync(new Uri(images[0].Url).AbsolutePath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync(images[0].Url)).StatusCode);
 
         await client.DeleteAsync($"/api/properties/{created.Id}");
     }
