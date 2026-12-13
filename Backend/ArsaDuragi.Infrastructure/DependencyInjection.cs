@@ -3,6 +3,7 @@ using ArsaDuragi.Application.Interfaces.Storage;
 using ArsaDuragi.Infrastructure.Email;
 using ArsaDuragi.Infrastructure.FileStorage;
 using ArsaDuragi.Infrastructure.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,7 +32,12 @@ public static class DependencyInjection
         }
         services.AddSingleton<IEmailService, EmailService>();
 
-        services.AddDataProtection();
+        // Keys protect password-reset tokens. Keep them on a persistent disk when one is configured
+        // (DataProtection:KeysPath), so a restart or redeploy does not invalidate tokens already sent.
+        var dataProtection = services.AddDataProtection();
+        var keysPath = configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(keysPath))
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
         return services;
     }

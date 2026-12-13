@@ -29,8 +29,10 @@ public static class DependencyInjection
         }
         else
         {
+            var minimumTimeout = int.TryParse(configuration["Database:ConnectTimeoutSeconds"], out var seconds) ? seconds : (int?)null;
+            var sqlServer = ConnectionStrings.WithMinimumConnectTimeout(connectionString, minimumTimeout);
             services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+                options.UseSqlServer(sqlServer, sql => sql.EnableRetryOnFailure()));
         }
 
         // AddIdentityCore (not AddIdentity): we only want users/roles/password hashing, NOT cookie authentication.
