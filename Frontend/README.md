@@ -51,4 +51,4 @@ npm test
 
 ## Docker
 
-Kök qovluqdakı `docker-compose.yml` SQL Server, API və nginx-də saytı birlikdə işə salır (`.env.example` → `.env`).
+Kök qovluqdakı `docker-compose.yml` PostgreSQL, API və nginx-də saytı birlikdə işə salır (`.env.example` → `.env`).

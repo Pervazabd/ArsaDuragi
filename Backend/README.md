@@ -4,7 +4,7 @@ Torpaq və əmlak alqı-satqı platforması **ArsaDuragi** üçün ASP.NET Core 
 
 ## 1. Texnologiyalar
 
-ASP.NET Core 8 · EF Core 8 + SQL Server · ASP.NET Core Identity · JWT + Refresh Token · AutoMapper 13 · FluentValidation 11 · Swagger · xUnit + Moq.
+ASP.NET Core 8 · EF Core 8 + PostgreSQL (Npgsql) · ASP.NET Core Identity · JWT + Refresh Token · AutoMapper 13 · FluentValidation 11 · Swagger · xUnit + Moq.
 
 Şəkillər lokal diskdə saxlanılır (`wwwroot/uploads/properties/`).
 
@@ -55,15 +55,15 @@ Backend/
 
 ## 4. Quraşdırma və işə salma
 
-.NET 8 SDK və SQL Server tələb olunur. Windows-da LocalDB istifadə edə bilərsiniz. Əmrləri `Backend/` qovluğunda işlədin.
+.NET 8 SDK və PostgreSQL 16+ tələb olunur (Docker ilə işə salmaq üçün kök README-yə baxın). Əmrləri `Backend/` qovluğunda işlədin.
 
 ```bash
 dotnet user-secrets set "Jwt:Secret" "<ən-azı-32-simvolluq-təsadüfi-açar>" --project ArsaDuragi.API
 dotnet user-secrets set "Seed:AdminEmail" "admin@arsaduragi.local" --project ArsaDuragi.API
 dotnet user-secrets set "Seed:AdminPassword" "<admin-şifrəsi>" --project ArsaDuragi.API
 
-# LocalDB əvəzinə başqa SQL Server istifadə edilirsə
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=ArsaDuragiDb;User Id=sa;Password=...;TrustServerCertificate=True" --project ArsaDuragi.API
+# appsettings.Development.json-dakı Postgres (localhost, postgres/postgres) fərqlidirsə
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=arsaduragi;Username=...;Password=..." --project ArsaDuragi.API
 
 dotnet build
 dotnet run --project ArsaDuragi.API --launch-profile http
@@ -109,7 +109,7 @@ Unit testlər axtarış, filtr, sıralama, səhifələmə, sahiblik, moderasiya,
 
 6 rəqəmli qeydiyyat kodu əlavə olunan istinad versiyasında 106 backend testi keçib. Testlər e-poçt üçün yaddaşda işləyən servis istifadə edir. Gmail-ə real çatdırılma SMTP sazlandıqdan sonra əl ilə yoxlanılır.
 
-InMemory provider istifadə edən testlər SQL Server-in unique index, `LIKE` kollasiyası və cascade davranışını yoxlamır. Bu qaydaları real SQL Server-də sınayın.
+InMemory provider istifadə edən testlər PostgreSQL-in unique index, `LIKE` (böyük-kiçik hərf) və cascade davranışını yoxlamır. Bu qaydaları real PostgreSQL-də sınayın.
 
 ## 6. Autentifikasiya
 
@@ -201,7 +201,7 @@ Aşağıdakı `202` və `204` auth cavablarının gövdəsi boşdur. Token sorğ
 - `sortBy` (`listedAt`, `price`, `area`, `featured`), `sortOrder` (`asc`, `desc`)
 - `page`, `pageSize` (`1`–`50`, standart `12`)
 
-`search` başlıq, ünvan, təsvir, rayon və şəhər üzrə SQL Server `LIKE` axtarışı aparır. Filtrləri birlikdə istifadə etmək olar.
+`search` başlıq, ünvan, təsvir, rayon və şəhər üzrə PostgreSQL `LIKE` axtarışı aparır (böyük-kiçik hərfə həssas deyil). Filtrləri birlikdə istifadə etmək olar.
 
 ### Nümunələr
 
@@ -351,7 +351,7 @@ Frontend-də qeydiyyat kodu `verificationToken` sahəsində mətn kimi göndəri
 ## 10. İlk işə salmadan sonra əl ilə yoxlama
 
 1. `dotnet build` və `dotnet test` əmrlərini işlədin.
-2. SQL Server-ə migration-ları tətbiq edin və Swagger-i açın.
+2. PostgreSQL-ə migration-ları tətbiq edin və Swagger-i açın.
 3. `Seed:DemoListings=true` olduqda `GET /api/properties` cavabında 9 demo elanın göründüyünü yoxlayın.
 4. SMTP-ni aktivləşdirin. Yeni Gmail ünvanına qeydiyyat kodu istəyin və məktubdakı 6 rəqəmlə qeydiyyatı tamamlayın.
 5. Həmin hesab üçün şifrə sıfırlama məktubu istəyin. Şifrəni yeniləyin və yeni şifrə ilə daxil olun.

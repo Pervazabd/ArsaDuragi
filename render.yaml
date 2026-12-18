@@ -18,8 +18,6 @@ services:
         value: Production
 
       # Database: Neon PostgreSQL. Migrations run automatically at start-up.
-      - key: Database__Provider
-        value: Postgres
       - key: Database__AutoMigrate
         value: "true"
       - key: ConnectionStrings__DefaultConnection

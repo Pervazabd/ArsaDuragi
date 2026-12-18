@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace ArsaDuragi.Persistence.Migrations.PostgresAppDb
+namespace ArsaDuragi.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class ListingCoordinates : Migration
