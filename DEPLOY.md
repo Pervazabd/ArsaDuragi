@@ -1,6 +1,6 @@
 # ArsaDuragi — Canlıya alma rehberi
 
-> Azure App Service + Azure SQL ile tek sunucuda kurulum için: [DEPLOY-AZURE.md](DEPLOY-AZURE.md)
+> Azure App Service + PostgreSQL ile tek sunucuda kurulum için: [DEPLOY-AZURE.md](DEPLOY-AZURE.md)
 
 Kurulum: **Cloudflare Pages** (site) → **Render** (API, Starter $7/ay) → **Neon** (PostgreSQL, ücretsiz) + **Cloudflare R2** (fotoğraflar, ücretsiz).
 
@@ -108,7 +108,7 @@ Canlı dala her `git push` sonrası Render API'yi, Cloudflare siteyi otomatik ye
 
 ## Notlar
 
-- **Yerel geliştirme değişmedi:** yerelde LocalDB (SQL Server) ve `wwwroot/uploads` kullanılır. Canlıda `Database__Provider=Postgres` ve `FileStorage__Provider=S3` ayarları devreye girer.
+- **Yerel geliştirme:** yerelde de PostgreSQL kullanılır (bkz. README) ve fotoğraflar `wwwroot/uploads` klasöründedir. Canlıda `FileStorage__Provider=S3` ayarı devreye girer.
 - **Neon ücretsiz planı:** veritabanı boşta kalınca uyur, ilk istekte ~1 sn içinde uyanır. `/health` veritabanına dokunmaz, bu yüzden uyumasını engellemez.
 - **Kendi alan adınız olursa:** Cloudflare Pages'e *Custom domain* ekleyin, ardından 7. adımı yeni adresle tekrarlayın. Mail için alan adıyla Brevo kullanmak spam sorununu çözer.
 - **Hata ayıklama:** Render → servis → **Logs**; Cloudflare → Pages → proje → **Functions** → *Real-time logs*.

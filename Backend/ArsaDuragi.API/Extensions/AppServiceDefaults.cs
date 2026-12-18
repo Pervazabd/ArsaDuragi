@@ -28,8 +28,6 @@ public static class AppServiceDefaults
             // real scheme (Secure cookies, HTTPS redirect) and the visitor's IP (rate limits) are seen.
             ["ForwardedHeaders:Enabled"] = "true",
             ["ForwardedHeaders:TrustAllProxies"] = "true",
-            // A paused serverless Azure SQL database (free offer) needs time to wake up on the first request.
-            ["Database:ConnectTimeoutSeconds"] = "60",
         };
     }
 

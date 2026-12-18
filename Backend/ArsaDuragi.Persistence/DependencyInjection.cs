@@ -20,20 +20,9 @@ public static class DependencyInjection
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException("Connection string 'DefaultConnection' is missing. See README: Database setup.");
 
-        // Database:Provider = SqlServer (default: LocalDB in development) or Postgres (production).
-        var provider = configuration["Database:Provider"];
-        if (string.Equals(provider, "Postgres", StringComparison.OrdinalIgnoreCase))
-        {
-            services.AddDbContext<AppDbContext, PostgresAppDbContext>(options =>
-                options.UseNpgsql(ConnectionStrings.ToNpgsql(connectionString), npgsql => npgsql.EnableRetryOnFailure()));
-        }
-        else
-        {
-            var minimumTimeout = int.TryParse(configuration["Database:ConnectTimeoutSeconds"], out var seconds) ? seconds : (int?)null;
-            var sqlServer = ConnectionStrings.WithMinimumConnectTimeout(connectionString, minimumTimeout);
-            services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(sqlServer, sql => sql.EnableRetryOnFailure()));
-        }
+        // PostgreSQL is the only database. Both "Host=...;Username=..." and postgresql:// URLs (Neon) are accepted.
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseNpgsql(ConnectionStrings.ToNpgsql(connectionString), npgsql => npgsql.EnableRetryOnFailure()));
 
         // AddIdentityCore (not AddIdentity): we only want users/roles/password hashing, NOT cookie authentication.
         services.AddIdentityCore<User>(options =>

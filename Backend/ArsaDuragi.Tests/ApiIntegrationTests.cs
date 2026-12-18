@@ -33,7 +33,7 @@ namespace ArsaDuragi.Tests;
     {
         // Environment variables are read very early by the host, so Program.cs sees them. No secrets are stored in the repo.
         Environment.SetEnvironmentVariable("Jwt__Secret", "integration-test-secret-key-0123456789-abcdef");
-        Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", "Server=unused;Database=unused");
+        Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", "Host=unused;Database=unused");
         Environment.SetEnvironmentVariable("Seed__AdminEmail", AdminEmail);
         Environment.SetEnvironmentVariable("Seed__AdminPassword", AdminPassword);
         Environment.SetEnvironmentVariable("Seed__DemoListings", "false");

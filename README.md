@@ -9,7 +9,7 @@ Torpaq sahələrinin satışı üçün elan saytı: ziyarətçilər elanlara bax
 |---|---|
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
 | Backend | ASP.NET Core 8 Web API, EF Core 8, ASP.NET Identity, JWT |
-| Verilənlər bazası | SQL Server / LocalDB (lokal), PostgreSQL (production, Neon) |
+| Verilənlər bazası | PostgreSQL (lokal və production) |
 | Şəkillər | lokal disk (lokal), Cloudflare R2 (production) |
 | Hosting | Cloudflare Pages (sayt), Render (API) |
 
@@ -21,7 +21,7 @@ Sayt 6 dildədir: Azərbaycan, Türk, İngilis, Alman, İspan və Rus.
 Backend/     ASP.NET Core API (Domain, Application, Infrastructure, Persistence, API, Tests)
 Frontend/    React sayt; functions/ - Cloudflare Pages funksiyaları (API proxy, sitemap, link önizləməsi)
 DEPLOY.md    canlıya çıxarma addımları (Neon, R2, Render, Cloudflare Pages)
-docker-compose.yml   bütün sistemi bir kompüterdə işə salmaq üçün (SQL Server + API + nginx)
+docker-compose.yml   bütün sistemi bir kompüterdə işə salmaq üçün (PostgreSQL + API + nginx)
 ```
 
 Hər hissənin ətraflı təsviri öz README faylındadır: [Backend/README.md](Backend/README.md),
@@ -30,7 +30,17 @@ Hər hissənin ətraflı təsviri öz README faylındadır: [Backend/README.md](
 ## Lokal işə salma
 
 Lazım olanlar: [.NET 8 SDK](https://dotnet.microsoft.com/download), [Node.js 22](https://nodejs.org/),
-SQL Server LocalDB (Visual Studio ilə gəlir).
+PostgreSQL 16+ ([quraşdırma](https://www.postgresql.org/download/) və ya Docker).
+
+**0. PostgreSQL** - ən asan yol Docker-dir (bir dəfə):
+
+```
+docker run -d --name arsaduragi-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=arsaduragi -v arsaduragi-pg:/var/lib/postgresql/data postgres:17-alpine
+```
+
+`appsettings.Development.json` bu bazaya qoşulur (`Host=localhost;Database=arsaduragi;Username=postgres;Password=postgres`).
+Başqa istifadəçi və ya parol istifadə edirsinizsə, onu user-secrets ilə dəyişin:
+`dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=arsaduragi;Username=...;Password=..." --project ArsaDuragi.API`
 
 **1. Backend** - bir dəfəlik gizli dəyərlər, sonra işə salma (baza avtomatik yaradılır):
 
@@ -55,7 +65,7 @@ npm run dev
 
 Sayt: http://localhost:5173 (`/api` sorğuları avtomatik olaraq backend-ə yönləndirilir).
 
-**Docker ilə** (SQL Server + API + sayt birlikdə): `.env.example` faylını `.env` adı ilə köçürüb doldurun,
+**Docker ilə** (PostgreSQL + API + sayt birlikdə): `.env.example` faylını `.env` adı ilə köçürüb doldurun,
 sonra `docker compose up -d --build`; sayt http://localhost:8080 ünvanında açılır.
 
 ## Testlər
@@ -69,15 +79,10 @@ GitHub Actions hər push və pull request-də eyni yoxlamaları işlədir (`.git
 
 ## Bazada dəyişiklik (miqrasiya)
 
-Model dəyişəndə hər iki baza üçün miqrasiya yaradılır (`Backend` qovluğunda):
+Model dəyişəndə yeni miqrasiya yaradılır (`Backend` qovluğunda; baza yalnız PostgreSQL-dir):
 
 ```
-dotnet ef migrations add <Ad> --context AppDbContext --project ArsaDuragi.Persistence --startup-project ArsaDuragi.API --output-dir Migrations
-
-$env:Database__Provider="Postgres"
-$env:ConnectionStrings__DefaultConnection="Host=localhost;Database=x;Username=x;Password=x"
-dotnet ef migrations add <Ad> --context PostgresAppDbContext --project ArsaDuragi.Persistence --startup-project ArsaDuragi.API --output-dir Migrations/Postgres --namespace ArsaDuragi.Persistence.Migrations.PostgresAppDb
-Remove-Item Env:Database__Provider; Remove-Item Env:ConnectionStrings__DefaultConnection
+dotnet ef migrations add <Ad> --project ArsaDuragi.Persistence --startup-project ArsaDuragi.API --output-dir Migrations
 ```
 
 Miqrasiyalar API başlayanda avtomatik tətbiq olunur (`Database:AutoMigrate`).

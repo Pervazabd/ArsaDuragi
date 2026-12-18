@@ -1,6 +1,6 @@
 # ArsaDuragi — Azure-a yayım rehberi
 
-Bu rehber layihəni **bir Azure App Service (Linux B1)** və **Azure SQL Database (pulsuz təklif)** üzərində işə salır.
+Bu rehber layihəni **bir Azure App Service (Linux B1)** və **Azure Database for PostgreSQL (Flexible Server)** üzərində işə salır.
 Sayt, API və şəkillər eyni hostdan gəlir, ona görə CORS və ayrıca frontend hostinqi lazım deyil.
 
 ```
@@ -8,7 +8,7 @@ Brauzer ──HTTPS──> App Service (Linux B1, .NET 8)
                      ├─ /            React build (wwwroot, SPA fallback)
                      ├─ /api/*       ASP.NET Core API
                      ├─ /uploads/*   şəkillər: /home/data/uploads (deploy-dan asılı deyil)
-                     └──> Azure SQL Database (free offer, serverless)
+                     └──> Azure Database for PostgreSQL (Flexible Server, Burstable B1ms)
 ```
 
 Köhnə Render + Neon + Cloudflare yolu üçün bax: [DEPLOY.md](DEPLOY.md).
@@ -20,24 +20,18 @@ Köhnə Render + Neon + Cloudflare yolu üçün bax: [DEPLOY.md](DEPLOY.md).
 | Resurs | Plan | Təxmini aylıq xərc |
 |---|---|---|
 | App Service plan | Linux **B1** (1 vCPU, 1.75 GB RAM, 10 GB disk) | East US-da ~$13.14; digər regionlarda Portal-da göstərilən qiymət |
-| Azure SQL Database | **Free offer** (serverless, 100 000 vCore-saniyə, 32 GB) | $0 — limit dolanda ödəniş yox, baza ayın sonuna qədər dayanır |
+| Azure Database for PostgreSQL | Flexible Server, **Burstable B1ms**, 32 GB | yeni Azure hesabında 12 ay pulsuz (ayda 750 saat), sonra Portal-da göstərilən qiymət |
 | HTTPS sertifikatı | `*.azurewebsites.net` və App Service Managed Certificate | $0 |
 | **Cəmi** | | **~ B1 qiyməti** (çıxan trafik kiçik saytda cüzidir) |
 
 Resursu yaratmazdan əvvəl qiyməti seçdiyiniz region üçün Portal-ın "Pricing / Cost summary" kartında yoxlayın.
 
-### Vacib: SQL Free limiti
+### Baza haqqında
 
-Pulsuz baza ayda **100 000 vCore-saniyə** verir. Baza minimum **0.5 vCore** ilə işlədiyi üçün bu, ayda
-təxminən **55 saat oyaq qalmaq** deməkdir. Baza son sorğudan **15 dəqiqə** sonra yuxuya gedir (bu müddət dəyişmir),
-yəni hər "oyanma" ən azı ~15 dəqiqə sərf edir.
-
-- Az ziyarət olunan saytda bu kifayətdir.
-- Saytı gün ərzində tez-tez kimsə açırsa (axtarış botları da daxil), limit ayın ortasında bitə bilər. "Auto-pause until
-  next month" rejimində baza **ayın sonuna qədər əlçatmaz** olur və sayt elanları göstərə bilməz.
-- Portal-da bazanın **Overview → Free monthly vCore amount** göstəricisinə baxın və **Metrics → Free amount remaining**
-  üçün pulsuz xəbərdarlıq (məsələn, 10 000-dən az qalanda) yaradın.
-- Trafik artarsa ucuz və həmişə oyaq alternativ: **Basic (DTU) 5 DTU, 2 GB** — təxminən $5/ay.
+- Azure pulsuz hesabı ilk **12 ay** ərzində ayda **750 saat Burstable B1ms** və **32 GB** yaddaş verir: bu, bir serverin
+  bütün ay fasiləsiz işləməsinə kifayətdir. Yaddaşı **32 GB-dan çox** seçməyin, yoxsa ödəniş yaranır.
+- 12 ay bitəndən sonra B1ms ödənişlidir; qiyməti seçdiyiniz region üçün Portal-da yoxlayın.
+- Alternativ: pulsuz planı olan [Neon](https://neon.tech) (bax: [DEPLOY.md](DEPLOY.md)). Tətbiq `postgresql://...` ünvanını da qəbul edir.
 
 ---
 
@@ -59,19 +53,19 @@ Skript frontend və backend testlərini işə salır, `linux-x64` üçün publis
 
 Hamısını **eyni regionda** və **bir resource group**-da yaradın (məsələn `rg-arsaduragi`), sonra lazım olsa bir kliklə silmək olar.
 Azərbaycandakı istifadəçilər üçün Avropa regionları (məs. Germany West Central, Poland Central, North Europe) yaxındır.
-Pulsuz SQL bazası üçün seçilən region abunəlikdəki bütün pulsuz bazalara aid olur və sonra dəyişmir.
 
-### 3.1 Azure SQL Database (pulsuz)
+### 3.1 Azure Database for PostgreSQL (Flexible Server)
 
-1. **Create → SQL Database**. "Want to try Azure SQL Database for free?" banerində **Apply offer**.
-2. Database name: `arsaduragi`. Server: **Create new** (məs. `sql-arsaduragi`), eyni region.
-   Authentication: **SQL authentication** — admin istifadəçi adı və **güclü parol** (parolu yalnız özünüz saxlayın).
-3. **Behavior when free limit reached: _Auto-pause the database until next month_** (ödəniş yaranmasın deyə).
-4. Cost summary kartında **Estimated cost/month: $0** göründüyünü yoxlayın.
-5. **Networking**: Connectivity method — *Public endpoint*; **Allow Azure services and resources to access this server — Yes**.
+1. **Create → Azure Database for PostgreSQL flexible server** (pulsuz hesabda: **Free services → Azure Database for PostgreSQL**).
+2. Server name: məs. `pg-arsaduragi`, eyni region, PostgreSQL version: **16** və ya daha yeni.
+   Workload type: **Development**; **Configure server → Burstable, Standard_B1ms**, Storage **32 GB**.
+3. Authentication: **PostgreSQL authentication only** — admin istifadəçi adı və **güclü parol** (parolda `;` olmasın,
+   parolu yalnız özünüz saxlayın).
+4. **Networking**: *Public access*; **Allow public access from any Azure service within Azure to this server** — işarələyin.
    Öz IP-nizi yalnız bazaya özünüz qoşulacaqsınızsa əlavə edin.
-6. Yaradıldıqdan sonra **Connection strings → ADO.NET (SQL authentication)** sətrini kopyalayın. `{your_password}` yerinə parolu
-   **yalnız App Service konfiqurasiyasında** yazacaqsınız (aşağıda).
+5. Yaradıldıqdan sonra **Databases → Add**: ad `arsaduragi`.
+6. Qoşulma sətri (parolu **yalnız App Service konfiqurasiyasında** yazacaqsınız, aşağıda):
+   `Host=pg-arsaduragi.postgres.database.azure.com;Port=5432;Database=arsaduragi;Username=<admin>;Password=<parol>;SSL Mode=Require`
 
 ### 3.2 App Service
 
@@ -95,7 +89,7 @@ Pulsuz SQL bazası üçün seçilən region abunəlikdəki bütün pulsuz bazala
 
 | Name | Value | Type |
 |---|---|---|
-| `DefaultConnection` | 3.1-dəki ADO.NET sətri, parol daxil | **SQLAzure** |
+| `DefaultConnection` | 3.1-dəki qoşulma sətri, parol daxil | **Custom** |
 
 ### App settings
 
@@ -122,7 +116,6 @@ qoyur (`Backend/ArsaDuragi.API/Extensions/AppServiceDefaults.cs`). İstənilən 
 | `FileStorage:RootPath` | `/home/data/uploads` — şəkillər deploy-dan sonra qalır |
 | `DataProtection:KeysPath` | `/home/data/keys` — şifrə bərpası linkləri restart-dan sonra etibarlı qalır |
 | `ForwardedHeaders:Enabled`, `TrustAllProxies` | `true` — HTTPS və ziyarətçinin real IP-si görünür |
-| `Database:ConnectTimeoutSeconds` | `60` — yatmış bazanın oyanmasını gözləyir |
 
 ### E-poçt (qeydiyyat üçün vacib)
 
@@ -159,7 +152,7 @@ Deploy yalnız `/home/site/wwwroot`-u əvəz edir; `/home/data` (şəkillər, a�
 
 ### İlk işə salma
 
-1. **Log stream**-də migrasiyaların tətbiq olunduğunu və xəta olmadığını yoxlayın. Baza yatıbsa ilk sorğu ~1 dəqiqə çəkə bilər.
+1. **Log stream**-də migrasiyaların tətbiq olunduğunu və xəta olmadığını yoxlayın. 
 2. Admin ilə daxil olun və parolun işlədiyini yoxlayın.
 3. **`Seed__AdminPassword` ayarını silin** (hesab artıq yaradılıb; parolu sonra profil səhifəsindən dəyişin).
 
@@ -197,9 +190,8 @@ Kodda heç bir host adı yoxdur (API `/api`, şəkillər `/uploads/...` nisbi ü
 | Əlamət | Səbəb / həll |
 |---|---|
 | Tətbiq başlamır, logda `Jwt:Secret is missing` | `Jwt__Secret` yoxdur və ya 32 simvoldan qısadır |
-| `Connection string 'DefaultConnection' is missing` | Connection string adı `DefaultConnection`, tipi `SQLAzure` olmalıdır |
-| İlk sorğu uzun çəkir | pulsuz baza yuxudan oyanır (normaldır) |
-| Ayın ortasından elanlar açılmır | pulsuz vCore limiti bitib, baza ayın sonuna qədər dayanıb — bax: bölmə 1 |
+| `Connection string 'DefaultConnection' is missing` | Connection string adı `DefaultConnection`, tipi `Custom` olmalıdır |
+| Logda bazaya qoşulma xətası (timeout / `no pg_hba.conf entry`) | PostgreSQL → Networking: Azure xidmətlərinə icazə verilməyib, və ya `SSL Mode=Require` yoxdur |
 | Şəkil yükləmə 500 verir | Log stream-ə baxın; paketdə `libSkiaSharp.so` olmalıdır (skript bunu yoxlayır) |
 | Qeydiyyat kodu gəlmir | `Email__*` ayarları, Gmail App Password; logda "E-mail not sent" xəbərdarlığı |
 
