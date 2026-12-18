@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     - Frontend: npm ci, tests, production build (the site calls the API on the same host under /api).
-    - Backend: tests, dotnet publish for linux-x64 (framework-dependent, .NET 8): only the native libraries
+    - Backend: tests, dotnet publish for linux-x64 (framework-dependent, .NET 10): only the native libraries
       Azure App Service (Linux) needs are packed, not those of every other platform.
     - Package: the published API at the archive root, the React build under wwwroot/.
     - Never packed: uploaded photos, appsettings.Development.json, .env files, user secrets, keys, certificates.

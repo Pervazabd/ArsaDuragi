@@ -27,6 +27,7 @@ import {
 } from "../services/api";
 import logo from "../assets/arsa-duragi-logo.png";
 import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 import { format } from "../i18n/listingTranslations.js";
 import SpamHint from "../components/SpamHint.jsx";
 import OtpInput from "../components/auth/OtpInput.jsx";
@@ -130,6 +131,7 @@ function errorKey(error) {
 
 function AuthPage({ mode }) {
     const { t } = useI18n();
+    usePageTitle(t(mode === "register" ? "register" : "login"));
     const navigate = useNavigate();
     const location = useLocation();
     const reduceMotion = useReducedMotion();

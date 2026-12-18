@@ -23,6 +23,7 @@ import {
 
 } from "lucide-react";
 import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 import { siteInfo } from "../data/siteInfo.js";
 import { apiRequest } from "../services/api.js";
 
@@ -502,6 +503,7 @@ function ContactItem({ icon: Icon, label, value, href, order, reduceMotion }) {
 
 export default function Contact() {
     const { t } = useI18n();
+    usePageTitle(t("contact"));
     const reduceMotion = useReducedMotion();
     return (
         <main className="min-h-screen overflow-x-hidden bg-[#191D1A] font-sans text-white">

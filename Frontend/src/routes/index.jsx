@@ -5,6 +5,7 @@ import HomePage from "../pages/HomePage.jsx";
 import PropertiesPage from "../pages/PropertiesPage.jsx";
 import PropertyDetailsPage from "../pages/PropertyDetailsPage.jsx";
 import NotFoundPage from "../pages/NotFoundPage.jsx";
+import RouteError from "../pages/RouteError.jsx";
 
 // The pages most visitors open (home, listings, a listing) are in the main bundle. Everything else -
 // sign-in, profile, about, contact, the whole admin panel - is downloaded only when it is opened, so the
@@ -18,11 +19,14 @@ const authPage = (mode) => async () => {
 };
 
 const router = createBrowserRouter([
-    { path: "/login", lazy: authPage("login") },
-    { path: "/register", lazy: authPage("register") },
+    // errorElement: a failed page load (most often an old tab after a new deploy) shows a friendly screen
+    // or reloads once, instead of React Router's developer error page.
+    { path: "/login", lazy: authPage("login"), errorElement: <RouteError /> },
+    { path: "/register", lazy: authPage("register"), errorElement: <RouteError /> },
     {
         path: "/admin",
         lazy: page(() => import("../pages/admin/AdminLayout.jsx")),
+        errorElement: <RouteError />,
         children: [
             { index: true, lazy: page(() => import("../pages/admin/admin.jsx")) },
             { path: "elanlar", lazy: page(() => import("../pages/admin/AdminListings.jsx")) },
@@ -34,6 +38,7 @@ const router = createBrowserRouter([
     {
         path: "/",
         element: <Layout />,
+        errorElement: <RouteError />,
         children: [
             { index: true, element: <HomePage /> },
             { path: "properties", element: <PropertiesPage /> },

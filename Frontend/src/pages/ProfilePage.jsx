@@ -32,6 +32,7 @@ import {
     updateStoredProfile,
 } from "../services/api";
 import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 import AccountActions from "../components/profile/AccountActions.jsx";
 
 const EMPTY_PASSWORDS = {
@@ -176,6 +177,7 @@ function LoadingSkeleton() {
 export default function ProfilePage() {
     const navigate = useNavigate();
     const { t } = useI18n();
+    usePageTitle(t("profileTitle"));
     const session = getSession();
     const hasSession = Boolean(session);
     const dialogRef = useRef(null);

@@ -39,6 +39,9 @@ namespace ArsaDuragi.Tests;
         Environment.SetEnvironmentVariable("Seed__DemoListings", "false");
         Environment.SetEnvironmentVariable("RateLimiting__AuthPermitLimit", "100000");
         Environment.SetEnvironmentVariable("RateLimiting__ContactPermitLimit", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__GeneralPermitLimit", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__EmailPerIpLimit", "100000");
+        Environment.SetEnvironmentVariable("RateLimiting__EmailHourlyLimit", "100000");
     }
 
     public async Task<string> RequestVerificationAsync(string email)

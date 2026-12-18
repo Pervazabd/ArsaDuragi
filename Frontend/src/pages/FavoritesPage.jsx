@@ -5,11 +5,13 @@ import PropertyCard from "../components/PropertyCard.jsx";
 import { useFavorites } from "../context/useFavorites.js";
 import { getMyFavorites } from "../services/api.js";
 import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 
 const gridClass = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6";
 
 function SavedListings({ favoriteIds, idsLoading, idsError }) {
     const { t } = useI18n();
+    usePageTitle(t("favoritesTitle"));
     const [items, setItems] = useState([]);
     const [result, setResult] = useState(null);
     const [retry, setRetry] = useState(0);

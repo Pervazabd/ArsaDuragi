@@ -9,12 +9,13 @@
 #
 # ƏVVƏLCƏDƏN: auth rate-limit dəqiqədə 10 sorğudur. Test zamanı bloklanmamaq üçün:
 #   dotnet user-secrets set "RateLimiting:AuthPermitLimit" "1000" --project ArsaDuragi.API   (sonra API-ni yenidən başladın)
-# Admin hesabı: Seed:AdminEmail / Seed:AdminPassword (user-secrets). Aşağıdakı dəyərləri öz secret-lərinizə görə dəyişin.
+# Admin hesabı: Seed:AdminEmail / Seed:AdminPassword (user-secrets). Aşağıdakı iki dəyəri yalnız lokalda doldurun,
+# real parolu bu fayla yazıb commit etməyin.
 
 @baseUrl = http://localhost:5080
 @run = 1
-@adminEmail = arsaduragi1@gmail.com
-@adminPassword = Admin12345
+@adminEmail = admin@example.com
+@adminPassword = <admin-parolu>
 @pwd = Passw0rd1
 # Qeydiyyat yalnız @gmail.com ünvanı və e-poçtla gələn 6 rəqəmli kodla olur ('+' ləqəbi qəbul olunmur).
 # Development rejimində SMTP söndürülübsə, kod API-nin konsol loguna yazılır ("E-mail not sent (SMTP disabled)").

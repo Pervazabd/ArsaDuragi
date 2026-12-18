@@ -4,7 +4,7 @@ Bu rehber layihəni **bir Azure App Service (Linux B1)** və **Azure Database fo
 Sayt, API və şəkillər eyni hostdan gəlir, ona görə CORS və ayrıca frontend hostinqi lazım deyil.
 
 ```
-Brauzer ──HTTPS──> App Service (Linux B1, .NET 8)
+Brauzer ──HTTPS──> App Service (Linux B1, .NET 10)
                      ├─ /            React build (wwwroot, SPA fallback)
                      ├─ /api/*       ASP.NET Core API
                      ├─ /uploads/*   şəkillər: /home/data/uploads (deploy-dan asılı deyil)
@@ -70,7 +70,7 @@ Azərbaycandakı istifadəçilər üçün Avropa regionları (məs. Germany West
 ### 3.2 App Service
 
 1. **Create → Web App**.
-   - Publish: **Code**, Runtime stack: **.NET 8 (LTS)**, Operating system: **Linux**, Region: bazanın regionu.
+   - Publish: **Code**, Runtime stack: **.NET 10 (LTS)**, Operating system: **Linux**, Region: bazanın regionu.
    - Pricing plan: **Basic B1** (yeni plan, məs. `asp-arsaduragi`).
    - Deployment / GitHub Actions: **söndürülü** (ZIP ilə deploy edirik).
 2. Yaradıldıqdan sonra **Settings → Configuration → General settings**:
