@@ -133,7 +133,7 @@ public static class ServiceCollectionExtensions
             // whose addresses are not published: trust it, so HTTPS (Secure cookies) and the caller's IP are seen.
             if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
             {
-                options.KnownNetworks.Clear();
+                options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             }
             foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
@@ -144,9 +144,7 @@ public static class ServiceCollectionExtensions
             // e.g. "172.16.0.0/12" for a proxy container on a Docker network
             foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
             {
-                var parts = network.Split('/');
-                if (parts.Length == 2 && IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var length))
-                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, length));
+                if (System.Net.IPNetwork.TryParse(network, out var parsed)) options.KnownIPNetworks.Add(parsed);
             }
         });
     }

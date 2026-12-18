@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -62,8 +63,13 @@ namespace ArsaDuragi.Tests;
         builder.UseEnvironment("Testing");
         builder.ConfigureTestServices(services =>
         {
-            var descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
-            if (descriptor is not null) services.Remove(descriptor);
+            // EF Core 9+ keeps the UseNpgsql(...) call as an IDbContextOptionsConfiguration as well: remove both,
+            // otherwise PostgreSQL and the in-memory provider end up registered together.
+            var npgsql = services.Where(d =>
+                    d.ServiceType == typeof(DbContextOptions<AppDbContext>) ||
+                    d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>))
+                .ToList();
+            foreach (var descriptor in npgsql) services.Remove(descriptor);
             services.AddDbContext<AppDbContext>(o => o.UseInMemoryDatabase(_dbName));
 
             services.AddSingleton<TestEmailService>();
