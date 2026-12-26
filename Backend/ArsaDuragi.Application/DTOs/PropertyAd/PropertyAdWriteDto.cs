@@ -22,6 +22,11 @@ public abstract class PropertyAdWriteDto
     public int? RoadDistanceMeters { get; set; }
 
     public List<UtilityType> Utilities { get; set; } = new();
+
+    /// <summary>Optional exact location; send both or neither.</summary>
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+
     public int CityId { get; set; }
     public int DistrictId { get; set; }
 }

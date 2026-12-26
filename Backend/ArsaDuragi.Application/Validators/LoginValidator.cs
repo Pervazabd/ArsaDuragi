@@ -16,6 +16,7 @@ public class RefreshTokenRequestValidator : AbstractValidator<RefreshTokenReques
 {
     public RefreshTokenRequestValidator()
     {
-        RuleFor(x => x.RefreshToken).NotEmpty().MaximumLength(512);
+        // May be empty: browsers send the refresh token in an HttpOnly cookie instead of the body.
+        RuleFor(x => x.RefreshToken).MaximumLength(512);
     }
 }

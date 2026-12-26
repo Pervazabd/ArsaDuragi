@@ -1,54 +1,57 @@
+using ArsaDuragi.Application.Common;
 using ArsaDuragi.Application.DTOs.Favorite;
 using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.DTOs.PropertyImage;
 using ArsaDuragi.Application.Interfaces.Storage;
 using ArsaDuragi.Domain.Entities;
-using AutoMapper;
+using ArsaDuragi.Application.Mappings;
 
 namespace ArsaDuragi.Application.Services;
 
 /// <summary>
-/// AutoMapper does the structural mapping; this small wrapper then converts stored relative image paths
-/// into URLs the browser can load (needs IFileStorageService, which AutoMapper itself should not depend on).
+/// EntityMappings does the structural mapping; this small wrapper then converts stored relative image paths
+/// into URLs the browser can load (needs IFileStorageService). Cards get the small copy of the main photo,
+/// the gallery gets both sizes (see ImageVariants).
 /// </summary>
 public sealed class PropertyDtoMapper
 {
-    private readonly IMapper _mapper;
     private readonly IFileStorageService _storage;
 
-    public PropertyDtoMapper(IMapper mapper, IFileStorageService storage)
-    {
-        _mapper = mapper;
-        _storage = storage;
-    }
+    public PropertyDtoMapper(IFileStorageService storage) => _storage = storage;
 
     public PropertyAdListDto ToList(PropertyAd property)
     {
-        var dto = _mapper.Map<PropertyAdListDto>(property);
-        dto.Image = _storage.GetPublicUrl(dto.Image);
+        var dto = property.ToListDto();
+        dto.Image = _storage.GetPublicUrl(ImageVariants.SmallestOf(dto.Image));
         return dto;
     }
 
     public PropertyAdGetDto ToDetails(PropertyAd property)
     {
-        var dto = _mapper.Map<PropertyAdGetDto>(property);
-        dto.Image = _storage.GetPublicUrl(dto.Image);
-        foreach (var image in dto.Images)
-            image.Url = _storage.GetPublicUrl(image.Url) ?? string.Empty;
+        var dto = property.ToDetailsDto();
+        dto.Image = _storage.GetPublicUrl(ImageVariants.SmallestOf(dto.Image));
+        foreach (var image in dto.Images) Resolve(image);
         return dto;
     }
 
     public PropertyImageDto ToImage(PropertyImage image)
     {
-        var dto = _mapper.Map<PropertyImageDto>(image);
-        dto.Url = _storage.GetPublicUrl(dto.Url) ?? string.Empty;
+        var dto = image.ToDto();
+        Resolve(dto);
         return dto;
+    }
+
+    private void Resolve(PropertyImageDto image)
+    {
+        var stored = image.Url;
+        image.Url = _storage.GetPublicUrl(stored) ?? string.Empty;
+        image.ThumbnailUrl = _storage.GetPublicUrl(ImageVariants.SmallestOf(stored)) ?? image.Url;
     }
 
     public FavoriteDto ToFavorite(Favorite favorite)
     {
-        var dto = _mapper.Map<FavoriteDto>(favorite);
-        dto.Property.Image = _storage.GetPublicUrl(dto.Property.Image);
+        var dto = favorite.ToDto();
+        dto.Property.Image = _storage.GetPublicUrl(ImageVariants.SmallestOf(dto.Property.Image));
         return dto;
     }
 }

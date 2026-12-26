@@ -32,6 +32,14 @@ public abstract class PropertyAdWriteValidator<T> : AbstractValidator<T> where T
             .Must(u => u.Distinct().Count() == u.Count).WithMessage("Utilities contain duplicates.");
         RuleForEach(x => x.Utilities).IsInEnum();
 
+        // Location: optional, but a point needs both numbers.
+        RuleFor(x => x.Latitude).InclusiveBetween(-90m, 90m).When(x => x.Latitude.HasValue);
+        RuleFor(x => x.Longitude).InclusiveBetween(-180m, 180m).When(x => x.Longitude.HasValue);
+        RuleFor(x => x)
+            .Must(x => x.Latitude.HasValue == x.Longitude.HasValue)
+            .WithName("Coordinates")
+            .WithMessage("Send both latitude and longitude, or neither.");
+
         RuleFor(x => x.CityId).GreaterThan(0);
         RuleFor(x => x.DistrictId).GreaterThan(0);
     }

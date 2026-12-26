@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     ArrowDownWideNarrow,
     ArrowRight,
@@ -11,33 +11,35 @@ import {
     X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { properties } from "../data/properties.js";
-import Reveal from "./Reveal.jsx";
+import { apiRequest } from "../services/api.js";
 import DropdownSelect from "./DropdownSelect.jsx";
 import PropertyCard from "./PropertyCard.jsx";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import Reveal from "./Reveal.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
 
-const districts = [
-    "Bilecik Merkez",
-    "Bozüyük",
-    "Gölpazarı",
-    "İnhisar",
-    "Osmaneli",
-    "Pazaryeri",
-    "Söğüt",
-    "Yenipazar",
-];
+/** Land-type filter: the API's machine-readable codes, never the display texts (those depend on the language). */
+const matchesLandType = (property, landType) => {
+    if (landType === "investment") return property.zoningCode === "Investment";
+    return property.typeCode === landType;
+};
 
-const landTypes = [
-    { value: "all", label: "Tüm arazi türleri" },
-    { value: "arsa", label: "Arsa" },
-    { value: "tarla", label: "Tarla" },
-    { value: "bağ", label: "Bağ / Bahçe" },
-    { value: "yatırım", label: "Yatırımlık arazi" },
-];
+/** "Merdakan" when every district is in one city, "Merdakan (Bakü)" when the site lists several cities. */
+const districtOptions = (districts) => {
+    const cityCount = new Set(districts.map((item) => item.cityId)).size;
+    return [...districts]
+        .sort((a, b) => a.name.localeCompare(b.name, "tr"))
+        .map((item) => ({
+            value: String(item.id),
+            label: cityCount > 1 && item.cityName ? `${item.name} (${item.cityName})` : item.name,
+        }));
+};
 
 function Products() {
     const { t } = useI18n();
+    const [properties, setProperties] = useState([]);
+    const [districts, setDistricts] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
     const [search, setSearch] = useState("");
     const [district, setDistrict] = useState("all");
     const [landType, setLandType] = useState("all");
@@ -45,14 +47,59 @@ function Products() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const translatedLandTypes = [
         { value: "all", label: t("allLandTypes") },
-        { value: "arsa", label: t("land") },
-        { value: "tarla", label: t("field") },
-        { value: "bağ", label: t("garden") },
-        { value: "yatırım", label: t("investmentLandType") },
+        { value: "Land", label: t("land") },
+        { value: "Field", label: t("field") },
+        { value: "VineyardOrchard", label: t("garden") },
+        { value: "investment", label: t("investmentLandType") },
     ];
 
+    // The district list comes from the API, so it always matches the listings (any city).
+    useEffect(() => {
+        let isCurrent = true;
+        apiRequest("/districts", { auth: false })
+            .then((items) => {
+                if (isCurrent && Array.isArray(items)) setDistricts(items);
+            })
+            .catch(() => { /* the district filter simply stays empty */ });
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        let isCurrent = true;
+
+        apiRequest("/properties/featured?take=9", { auth: false })
+            .then(async (data) => {
+                if (!Array.isArray(data)) {
+                    throw new Error("Elan siyahısı düzgün formatda deyil.");
+                }
+                if (data.length > 0) return data;
+
+                // No listing is marked as featured yet: show the newest listings instead of an empty section.
+                const latest = await apiRequest(
+                    "/properties?page=1&pageSize=9&sortBy=listedAt&sortOrder=desc",
+                    { auth: false },
+                );
+                return latest?.items ?? [];
+            })
+            .then((items) => {
+                if (isCurrent) setProperties(items);
+            })
+            .catch((error) => {
+                if (isCurrent) setLoadError(error.message);
+            })
+            .finally(() => {
+                if (isCurrent) setIsLoading(false);
+            });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
+
     const featuredProperties = useMemo(() => {
-        let result = properties.filter((property) => property.featured);
+        let result = [...properties];
 
         if (search.trim()) {
             const query = search.trim().toLocaleLowerCase("tr-TR");
@@ -74,48 +121,11 @@ function Products() {
         }
 
         if (district !== "all") {
-            result = result.filter((property) => {
-                const address = String(property.address || "")
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                const selectedDistrict = district
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                return address.includes(selectedDistrict);
-            });
+            result = result.filter((property) => String(property.districtId) === district);
         }
 
         if (landType !== "all") {
-            result = result.filter((property) => {
-                const type = String(property.type || "")
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                const selectedType = landType
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                if (selectedType === "yatirim") {
-                    return (
-                        type.includes("yatırım") ||
-                        type.includes("yatirim") ||
-                        property.investment === true
-                    );
-                }
-
-                if (selectedType === "bağ") {
-                    return (
-                        type.includes("bağ") ||
-                        type.includes("bahçe") ||
-                        type.includes("bag") ||
-                        type.includes("bahce")
-                    );
-                }
-
-                return type.includes(selectedType);
-            });
+            result = result.filter((property) => matchesLandType(property, landType));
         }
 
         if (sort === "priceAsc") {
@@ -127,7 +137,7 @@ function Products() {
         }
 
         return result;
-    }, [search, district, landType, sort]);
+    }, [properties, search, district, landType, sort]);
 
     const activeFilterCount = [
         district !== "all",
@@ -180,10 +190,7 @@ function Products() {
                 </Reveal>
 
                 {/* Search and filter toolbar */}
-                <Reveal
-                    delay={80}
-                    className="mb-8 rounded-2xl border border-[#e8e5dc] bg-white p-3 shadow-[0_8px_35px_rgba(30,30,20,0.035)] sm:p-4"
-                >
+                <Reveal className="mb-8 rounded-2xl border border-[#e8e5dc] bg-white p-3 shadow-[0_8px_35px_rgba(30,30,20,0.035)] sm:p-4" delay={80}>
                     <div className="flex flex-col gap-3 md:flex-row">
                         <label className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl border border-[#eeece5] bg-[#faf9f6] px-4 transition focus-within:border-[#b99561] focus-within:bg-white">
                             <Search
@@ -277,7 +284,8 @@ function Products() {
                                 : "mt-0 grid-rows-[0fr] opacity-0"
                             }`}
                     >
-                        <div className="overflow-hidden">
+                        {/* Clipped only while closed: an open dropdown list must be able to hang below the panel. */}
+                        <div className={filtersOpen ? "overflow-visible" : "overflow-hidden"}>
                             <div className="grid gap-4 border-t border-[#eeece5] pt-4 sm:grid-cols-2">
                                 <div className="block min-w-0">
                                     <span className="mb-2 block text-xs font-semibold text-[#55564e]">
@@ -297,10 +305,7 @@ function Products() {
                                                 value: "all",
                                                 label: t("allRegions"),
                                             },
-                                            ...districts.map((item) => ({
-                                                value: item,
-                                                label: item,
-                                            })),
+                                            ...districtOptions(districts),
                                         ]}
                                     />
                                 </div>
@@ -353,13 +358,24 @@ function Products() {
                 </div>
 
                 {/* Property cards */}
-                {featuredProperties.length > 0 ? (
+                {isLoading ? (
+                    <div className="rounded-2xl border border-[#e8e5dc] bg-white px-5 py-14 text-center text-sm text-[#77776f]">
+                        {t("loadingListings")}
+                    </div>
+                ) : loadError ? (
+                    <div
+                        role="alert"
+                        className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center text-sm text-red-700"
+                    >
+                        {loadError}
+                    </div>
+                ) : featuredProperties.length > 0 ? (
                     <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
                         {featuredProperties.map((property, index) => (
                             <Reveal
                                 key={property.id}
                                 className="h-full"
-                                delay={(index % 6) * 80}
+                                delay={(index % 3) * 50}
                             >
                                 <PropertyCard property={property} />
                             </Reveal>

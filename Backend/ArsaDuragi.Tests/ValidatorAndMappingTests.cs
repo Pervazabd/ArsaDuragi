@@ -4,16 +4,12 @@ using ArsaDuragi.Application.DTOs.PropertyAd;
 using ArsaDuragi.Application.Mappings;
 using ArsaDuragi.Application.Validators;
 using ArsaDuragi.Domain.Enums;
-using AutoMapper;
 using Xunit;
 
 namespace ArsaDuragi.Tests;
 
 public class ValidatorAndMappingTests
 {
-    [Fact]
-    public void AutoMapper_configuration_is_valid()
-        => new MapperConfiguration(c => c.AddProfile<MappingProfile>()).AssertConfigurationIsValid();
 
     private static RegisterDto Register() => new()
     {
@@ -21,7 +17,7 @@ public class ValidatorAndMappingTests
         Email = "test@gmail.com",
         Password = "Passw0rd1",
         ConfirmPassword = "Passw0rd1",
-        VerificationToken = "valid-token"
+        VerificationToken = "012345"
     };
 
     [Fact]
@@ -97,6 +93,22 @@ public class ValidatorAndMappingTests
 
         dto.RoadDistanceMeters = 300;
         Assert.True(new PropertyAdCreateValidator().Validate(dto).IsValid);
+    }
+
+    [Fact]
+    public void Coordinates_are_optional_but_need_both_numbers_in_range()
+    {
+        var dto = Property();
+        Assert.True(new PropertyAdCreateValidator().Validate(dto).IsValid); // none at all is fine
+
+        dto.Latitude = 40.4093m;
+        Assert.False(new PropertyAdCreateValidator().Validate(dto).IsValid); // only one of them
+
+        dto.Longitude = 49.8671m;
+        Assert.True(new PropertyAdCreateValidator().Validate(dto).IsValid);
+
+        dto.Latitude = 95m;
+        Assert.False(new PropertyAdCreateValidator().Validate(dto).IsValid); // outside the globe
     }
 
     [Fact]

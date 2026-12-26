@@ -26,7 +26,7 @@ public class FavoriteRepository : IFavoriteRepository
 
     public async Task<PagedResult<Favorite>> GetByUserAsync(string userId, int page, int pageSize, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Clamp(page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         var query = _db.Favorites.AsNoTracking()
@@ -36,13 +36,16 @@ public class FavoriteRepository : IFavoriteRepository
         var items = await query
             .Include(f => f.PropertyAd).ThenInclude(p => p.City)
             .Include(f => f.PropertyAd).ThenInclude(p => p.District)
-            .Include(f => f.PropertyAd).ThenInclude(p => p.Images)
+            .Include(f => f.PropertyAd).ThenInclude(p => p.Images.Where(i => i.IsMain))
             .OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync(ct);
 
         return new PagedResult<Favorite> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
     }
+
+    public async Task RemoveAllForUserAsync(string userId, CancellationToken ct = default)
+        => _db.Favorites.RemoveRange(await _db.Favorites.Where(f => f.UserId == userId).ToListAsync(ct));
 
     public async Task<IReadOnlyList<int>> GetPropertyIdsAsync(string userId, CancellationToken ct = default)
         => await _db.Favorites.AsNoTracking()

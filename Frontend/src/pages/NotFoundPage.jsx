@@ -1,7 +1,9 @@
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 
 export default function NotFound() {
     const { t } = useI18n();
+    usePageTitle(t("notFoundTitle"));
     return (
         <main className="grid min-h-[70vh] place-items-center px-6 text-center">
             <div>

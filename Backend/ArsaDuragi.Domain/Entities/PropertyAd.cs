@@ -28,6 +28,10 @@ public class PropertyAd : BaseEntity, ISoftDeletable
 
     public UtilityType Utilities { get; set; }
 
+    /// <summary>Exact spot of the plot on the map (WGS84, as Google Maps shows it). Both null = not set yet.</summary>
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+
     /// <summary>Only an Admin can change this.</summary>
     public bool IsFeatured { get; set; }
 

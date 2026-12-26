@@ -19,6 +19,16 @@ public class UserRepository : IUserRepository
     public Task<User?> FindByEmailAsync(string email, CancellationToken ct = default)
         => _userManager.FindByEmailAsync(email);
 
+    public Task<bool> GmailTwinExistsAsync(string email, string? exceptUserId = null, CancellationToken ct = default)
+    {
+        var key = GmailAddress.CanonicalKey(email);
+        return _userManager.Users.AnyAsync(u =>
+            u.NormalizedEmail != null &&
+            u.NormalizedEmail.EndsWith("@GMAIL.COM") &&
+            u.NormalizedEmail.Replace(".", "") == key &&
+            (exceptUserId == null || u.Id != exceptUserId), ct);
+    }
+
     public async Task<IdentityOperationResult> CreateAsync(User user, string password)
     {
         var result = await _userManager.CreateAsync(user, password);
@@ -33,6 +43,33 @@ public class UserRepository : IUserRepository
     }
 
     public Task<IList<string>> GetRolesAsync(User user) => _userManager.GetRolesAsync(user);
+
+    public async Task SetRolesAsync(User user, IEnumerable<string> roles)
+    {
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var result = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not update roles: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+
+        result = await _userManager.AddToRolesAsync(user, roles);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not update roles: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+    }
+
+    public async Task<IdentityOperationResult> UpdateAsync(User user)
+    {
+        var result = await _userManager.UpdateAsync(user);
+        return new IdentityOperationResult(result.Succeeded, result.Errors.Select(e => e.Description).ToList());
+    }
+
+    public async Task<IdentityOperationResult> ChangePasswordAsync(
+        User user, string currentPassword, string newPassword)
+    {
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        return new IdentityOperationResult(
+            result.Succeeded,
+            result.Errors.Select(e => e.Description).ToList());
+    }
 
     public async Task<CredentialCheckResult> CheckCredentialsAsync(User user, string password)
     {
@@ -59,15 +96,16 @@ public class UserRepository : IUserRepository
 
     public async Task<PagedResult<User>> GetPagedAsync(string? search, int page, int pageSize, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Clamp(page, 1, 100_000); // upper bound: (page - 1) * pageSize must not overflow
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = _userManager.Users.AsNoTracking();
+        var deletedSuffix = "@" + DeletedUsers.EmailDomain;
+        var query = _userManager.Users.AsNoTracking().Where(u => u.Email == null || !u.Email.EndsWith(deletedSuffix));
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
-            var pattern = $"%{s}%";
-            query = query.Where(u => EF.Functions.Like(u.FullName, pattern) || (u.Email != null && EF.Functions.Like(u.Email, pattern)));
+            var pattern = LikePattern.Contains(search);
+            query = query.Where(u => EF.Functions.Like(u.FullName.ToLower(), pattern, LikePattern.Escape) ||
+                                     (u.Email != null && EF.Functions.Like(u.Email.ToLower(), pattern, LikePattern.Escape)));
         }
 
         var total = await query.CountAsync(ct);
@@ -76,6 +114,30 @@ public class UserRepository : IUserRepository
 
         return new PagedResult<User> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
     }
+    public async Task AnonymizeAsync(User user)
+    {
+        var placeholder = $"deleted-{user.Id}@{DeletedUsers.EmailDomain}";
+
+        var roles = await _userManager.GetRolesAsync(user);
+        if (roles.Count > 0) await _userManager.RemoveFromRolesAsync(user, roles);
+        if (await _userManager.HasPasswordAsync(user)) await _userManager.RemovePasswordAsync(user);
+
+        user.FullName = DeletedUsers.DisplayName;
+        user.Email = placeholder;
+        user.UserName = placeholder;
+        user.EmailConfirmed = false;
+        user.PhoneNumber = null;
+        user.PhoneNumberConfirmed = false;
+        user.LockoutEnabled = true;
+        user.LockoutEnd = DateTimeOffset.MaxValue;
+
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Could not delete the account: " + string.Join("; ", result.Errors.Select(e => e.Description)));
+
+        await _userManager.UpdateSecurityStampAsync(user);
+    }
+
     public Task<string> GeneratePasswordResetTokenAsync(User user)
     => _userManager.GeneratePasswordResetTokenAsync(user);
 

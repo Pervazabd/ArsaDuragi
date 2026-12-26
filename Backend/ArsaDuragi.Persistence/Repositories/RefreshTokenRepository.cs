@@ -26,4 +26,14 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
         foreach (var token in active) token.RevokedAt = now;
     }
+
+    public async Task RemoveExpiredForUserAsync(string userId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var expired = await _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.ExpiresAt <= now)
+            .ToListAsync(ct);
+
+        _db.RefreshTokens.RemoveRange(expired);
+    }
 }

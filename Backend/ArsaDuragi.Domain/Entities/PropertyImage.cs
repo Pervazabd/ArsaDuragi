@@ -12,4 +12,7 @@ public class PropertyImage : BaseEntity
     public string? ObjectKey { get; set; }
 
     public bool IsMain { get; set; }
+
+    /// <summary>Gallery position chosen by the admin (lower first). The main image is always shown first.</summary>
+    public int SortOrder { get; set; }
 }

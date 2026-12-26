@@ -1,4 +1,6 @@
 using ArsaDuragi.Application.Interfaces.Repositories;
+using ArsaDuragi.Application.Interfaces.Services;
+using ArsaDuragi.Persistence.Services;
 using ArsaDuragi.Domain.Entities;
 using ArsaDuragi.Persistence.Context;
 using ArsaDuragi.Persistence.Repositories;
@@ -18,8 +20,9 @@ public static class DependencyInjection
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException("Connection string 'DefaultConnection' is missing. See README: Database setup.");
 
+        // PostgreSQL is the only database. Both "Host=...;Username=..." and postgresql:// URLs (Neon) are accepted.
         services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+            options.UseNpgsql(ConnectionStrings.ToNpgsql(connectionString), npgsql => npgsql.EnableRetryOnFailure()));
 
         // AddIdentityCore (not AddIdentity): we only want users/roles/password hashing, NOT cookie authentication.
         services.AddIdentityCore<User>(options =>
@@ -54,6 +57,8 @@ public static class DependencyInjection
         services.AddScoped<ICityRepository, CityRepository>();
         services.AddScoped<IDistrictRepository, DistrictRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IVerificationCodeService, VerificationCodeService>();
+        services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
 
         services.AddScoped<DataSeeder>();
         return services;

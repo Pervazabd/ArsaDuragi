@@ -8,7 +8,11 @@ import {
     MoveUpRight,
     ShieldCheck,
 } from "lucide-react";
-import { useI18n } from "../i18n/I18nContext.jsx";
+import { Link } from "react-router-dom";
+import { useI18n } from "../i18n/i18nCore.js";
+import { imageSrcSet, sizedImage } from "../utils/images.js";
+
+const HERO_IMAGE = "https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop";
 
 function Hero() {
     const { t } = useI18n();
@@ -19,7 +23,9 @@ function Hero() {
         >
             {/* Background image */}
             <img
-                src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2400&q=90"
+                src={sizedImage(HERO_IMAGE, 1600)}
+                srcSet={imageSrcSet(HERO_IMAGE, [640, 1024, 1600, 2400])}
+                sizes="100vw"
                 alt=""
                 fetchPriority="high"
                 className="absolute inset-0 -z-30 size-full object-cover object-center"
@@ -74,8 +80,8 @@ function Hero() {
                             />
                         </a>
 
-                        <a
-                            href="#about"
+                        <Link
+                            to="/about"
                             className="group inline-flex min-h-[54px] items-center justify-center gap-3 rounded-xl border border-white/20 bg-white/[0.04] px-6 py-4 text-sm font-medium text-white/90 backdrop-blur-sm transition duration-300 hover:border-white/35 hover:bg-white/[0.09] sm:px-7"
                         >
                             {t("heroAbout")}
@@ -83,7 +89,7 @@ function Hero() {
                                 size={17}
                                 className="text-[#d2b184] transition-transform duration-300 group-hover:translate-x-1"
                             />
-                        </a>
+                        </Link>
                     </div>
 
                     {/* Trust indicators */}

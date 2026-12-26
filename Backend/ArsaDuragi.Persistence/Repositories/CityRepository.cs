@@ -17,8 +17,12 @@ public class CityRepository : ICityRepository
     public Task<City?> GetByIdAsync(int id, bool track = false, CancellationToken ct = default)
         => (track ? _db.Cities : _db.Cities.AsNoTracking()).FirstOrDefaultAsync(c => c.Id == id, ct);
 
+    /// <summary>Case-insensitive on every database (PostgreSQL compares text case-sensitively).</summary>
     public Task<bool> NameExistsAsync(string name, int? excludeId = null, CancellationToken ct = default)
-        => _db.Cities.AnyAsync(c => c.Name == name && (excludeId == null || c.Id != excludeId), ct);
+    {
+        var lowered = name.ToLower();
+        return _db.Cities.AnyAsync(c => c.Name.ToLower() == lowered && (excludeId == null || c.Id != excludeId), ct);
+    }
 
     public Task<bool> HasDistrictsAsync(int cityId, CancellationToken ct = default)
         => _db.Districts.AnyAsync(d => d.CityId == cityId, ct);
