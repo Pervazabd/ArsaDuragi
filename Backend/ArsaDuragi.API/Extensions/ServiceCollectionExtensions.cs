@@ -133,7 +133,7 @@ public static class ServiceCollectionExtensions
             // whose addresses are not published: trust it, so HTTPS (Secure cookies) and the caller's IP are seen.
             if (configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies"))
             {
-                options.KnownNetworks.Clear();
+                options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             }
             foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? Array.Empty<string>())
@@ -144,21 +144,74 @@ public static class ServiceCollectionExtensions
             // e.g. "172.16.0.0/12" for a proxy container on a Docker network
             foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? Array.Empty<string>())
             {
-                var parts = network.Split('/');
-                if (parts.Length == 2 && IPAddress.TryParse(parts[0], out var prefix) && int.TryParse(parts[1], out var length))
-                    options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(prefix, length));
+                if (System.Net.IPNetwork.TryParse(network, out var parsed)) options.KnownIPNetworks.Add(parsed);
             }
         });
     }
+
+    /// <summary>
+    /// Requests that make the API send an e-mail (verification codes, contact notifications). Each one uses the
+    /// SMTP account's daily quota (Gmail: about 500 a day), so they get their own, tighter limits.
+    /// </summary>
+    private static readonly string[] EmailSendingPaths =
+    {
+        "/api/auth/register/request-verification",
+        "/api/auth/forgot-password",
+        "/api/users/me/email/request-change",
+        "/api/contact"
+    };
+
+    private static bool SendsEmail(HttpContext context)
+        => HttpMethods.IsPost(context.Request.Method) &&
+           EmailSendingPaths.Any(path => context.Request.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    private static string ClientIp(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private static void AddRateLimiting(IServiceCollection services, IConfiguration configuration)
     {
         var permitLimit = configuration.GetValue<int?>("RateLimiting:AuthPermitLimit") ?? 10;
         var contactPermitLimit = configuration.GetValue<int?>("RateLimiting:ContactPermitLimit") ?? 5;
+        var generalPermitLimit = configuration.GetValue<int?>("RateLimiting:GeneralPermitLimit") ?? 300;
+        var emailPerIpLimit = configuration.GetValue<int?>("RateLimiting:EmailPerIpLimit") ?? 5;
+        var emailHourlyLimit = configuration.GetValue<int?>("RateLimiting:EmailHourlyLimit") ?? 60;
 
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = (context, _) => new ValueTask(ApiResponseWriter.WriteAsync(context.HttpContext.Response,
+                StatusCodes.Status429TooManyRequests, "Too many requests. Please wait a little and try again."));
+
+            options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+                // Every API call: N per minute per IP address (scraping, brute force on any endpoint).
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    context.Request.Path.StartsWithSegments("/api")
+                        ? RateLimitPartition.GetFixedWindowLimiter("api:" + ClientIp(context), _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = generalPermitLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        })
+                        : RateLimitPartition.GetNoLimiter("other")),
+                // E-mail sending, per IP: a few per 15 minutes (one person never needs more).
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    SendsEmail(context)
+                        ? RateLimitPartition.GetFixedWindowLimiter("email:" + ClientIp(context), _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailPerIpLimit,
+                            Window = TimeSpan.FromMinutes(15),
+                            QueueLimit = 0
+                        })
+                        : RateLimitPartition.GetNoLimiter("other")),
+                // E-mail sending, whole site: caps what an attacker with many IP addresses can burn of the SMTP quota.
+                PartitionedRateLimiter.Create<HttpContext, string>(context =>
+                    SendsEmail(context)
+                        ? RateLimitPartition.GetFixedWindowLimiter("email:all", _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailHourlyLimit,
+                            Window = TimeSpan.FromHours(1),
+                            QueueLimit = 0
+                        })
+                        : RateLimitPartition.GetNoLimiter("other")));
             // login / register / refresh: N requests per minute per IP address (slows down password guessing)
             options.AddPolicy(AuthRateLimitPolicy, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(

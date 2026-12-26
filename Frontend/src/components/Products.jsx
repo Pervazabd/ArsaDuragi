@@ -17,20 +17,27 @@ import PropertyCard from "./PropertyCard.jsx";
 import Reveal from "./Reveal.jsx";
 import { useI18n } from "../i18n/i18nCore.js";
 
-const districts = [
-    "Bilecik Merkez",
-    "Bozüyük",
-    "Gölpazarı",
-    "İnhisar",
-    "Osmaneli",
-    "Pazaryeri",
-    "Söğüt",
-    "Yenipazar",
-];
+/** Land-type filter: the API's machine-readable codes, never the display texts (those depend on the language). */
+const matchesLandType = (property, landType) => {
+    if (landType === "investment") return property.zoningCode === "Investment";
+    return property.typeCode === landType;
+};
+
+/** "Merdakan" when every district is in one city, "Merdakan (Bakü)" when the site lists several cities. */
+const districtOptions = (districts) => {
+    const cityCount = new Set(districts.map((item) => item.cityId)).size;
+    return [...districts]
+        .sort((a, b) => a.name.localeCompare(b.name, "tr"))
+        .map((item) => ({
+            value: String(item.id),
+            label: cityCount > 1 && item.cityName ? `${item.name} (${item.cityName})` : item.name,
+        }));
+};
 
 function Products() {
     const { t } = useI18n();
     const [properties, setProperties] = useState([]);
+    const [districts, setDistricts] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
     const [search, setSearch] = useState("");
@@ -40,11 +47,24 @@ function Products() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const translatedLandTypes = [
         { value: "all", label: t("allLandTypes") },
-        { value: "arsa", label: t("land") },
-        { value: "tarla", label: t("field") },
-        { value: "bağ", label: t("garden") },
-        { value: "yatırım", label: t("investmentLandType") },
+        { value: "Land", label: t("land") },
+        { value: "Field", label: t("field") },
+        { value: "VineyardOrchard", label: t("garden") },
+        { value: "investment", label: t("investmentLandType") },
     ];
+
+    // The district list comes from the API, so it always matches the listings (any city).
+    useEffect(() => {
+        let isCurrent = true;
+        apiRequest("/districts", { auth: false })
+            .then((items) => {
+                if (isCurrent && Array.isArray(items)) setDistricts(items);
+            })
+            .catch(() => { /* the district filter simply stays empty */ });
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
 
     useEffect(() => {
         let isCurrent = true;
@@ -101,48 +121,11 @@ function Products() {
         }
 
         if (district !== "all") {
-            result = result.filter((property) => {
-                const address = String(property.address || "")
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                const selectedDistrict = district
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                return address.includes(selectedDistrict);
-            });
+            result = result.filter((property) => String(property.districtId) === district);
         }
 
         if (landType !== "all") {
-            result = result.filter((property) => {
-                const type = String(property.type || "")
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                const selectedType = landType
-                    .toLocaleLowerCase("tr-TR")
-                    .replaceAll("ı", "i");
-
-                if (selectedType === "yatirim") {
-                    return (
-                        type.includes("yatırım") ||
-                        type.includes("yatirim") ||
-                        property.investment === true
-                    );
-                }
-
-                if (selectedType === "bağ") {
-                    return (
-                        type.includes("bağ") ||
-                        type.includes("bahçe") ||
-                        type.includes("bag") ||
-                        type.includes("bahce")
-                    );
-                }
-
-                return type.includes(selectedType);
-            });
+            result = result.filter((property) => matchesLandType(property, landType));
         }
 
         if (sort === "priceAsc") {
@@ -301,7 +284,8 @@ function Products() {
                                 : "mt-0 grid-rows-[0fr] opacity-0"
                             }`}
                     >
-                        <div className="overflow-hidden">
+                        {/* Clipped only while closed: an open dropdown list must be able to hang below the panel. */}
+                        <div className={filtersOpen ? "overflow-visible" : "overflow-hidden"}>
                             <div className="grid gap-4 border-t border-[#eeece5] pt-4 sm:grid-cols-2">
                                 <div className="block min-w-0">
                                     <span className="mb-2 block text-xs font-semibold text-[#55564e]">
@@ -321,10 +305,7 @@ function Products() {
                                                 value: "all",
                                                 label: t("allRegions"),
                                             },
-                                            ...districts.map((item) => ({
-                                                value: item,
-                                                label: item,
-                                            })),
+                                            ...districtOptions(districts),
                                         ]}
                                     />
                                 </div>

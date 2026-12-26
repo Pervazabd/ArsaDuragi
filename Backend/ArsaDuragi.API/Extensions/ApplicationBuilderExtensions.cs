@@ -47,12 +47,16 @@ public static class ApplicationBuilderExtensions
         if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
             app.UseForwardedHeaders();
         app.UseMiddleware<TrustedProxyClientIpMiddleware>();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
 
         // Catches exceptions thrown by everything below it.
         app.UseMiddleware<ExceptionMiddleware>();
 
         if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
+        {
+            app.UseHsts(); // browsers then use HTTPS only (sent on HTTPS responses)
             app.UseHttpsRedirection();
+        }
 
         MapLocalUploads(app);
 

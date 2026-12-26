@@ -19,9 +19,11 @@ import { Link } from "react-router-dom";
 import Reveal from "../components/Reveal.jsx";
 import { siteInfo } from "../data/siteInfo.js";
 import { useI18n } from "../i18n/i18nCore.js";
+import { usePageTitle } from "../utils/usePageTitle.js";
 
 function AboutPage() {
     const { t } = useI18n();
+    usePageTitle(t("aboutNav"));
 
     const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(siteInfo.address)}`;
 

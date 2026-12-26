@@ -13,6 +13,8 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <!-- Native Skia for Linux (Azure App Service) without fontconfig or other system libraries. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.1.2" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <!-- Pulled in by Microsoft.IdentityModel.Tokens as 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>

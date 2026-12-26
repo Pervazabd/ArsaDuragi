@@ -8,7 +8,7 @@ Torpaq sahələrinin satışı üçün elan saytı: ziyarətçilər elanlara bax
 | Hissə | Texnologiya |
 |---|---|
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7 |
-| Backend | ASP.NET Core 8 Web API, EF Core 8, ASP.NET Identity, JWT |
+| Backend | ASP.NET Core 10 Web API, EF Core 10, ASP.NET Identity, JWT |
 | Verilənlər bazası | PostgreSQL (lokal və production) |
 | Şəkillər | lokal disk (lokal), Cloudflare R2 (production) |
 | Hosting | Cloudflare Pages (sayt), Render (API) |
@@ -22,6 +22,7 @@ Backend/     ASP.NET Core API (Domain, Application, Infrastructure, Persistence,
 Frontend/    React sayt; functions/ - Cloudflare Pages funksiyaları (API proxy, sitemap, link önizləməsi)
 DEPLOY.md    canlıya çıxarma addımları (Neon, R2, Render, Cloudflare Pages)
 docker-compose.yml   bütün sistemi bir kompüterdə işə salmaq üçün (PostgreSQL + API + nginx)
+tools/SqlServerToPostgres   köhnə SQL Server məlumatını PostgreSQL-ə köçürən bir dəfəlik alət
 ```
 
 Hər hissənin ətraflı təsviri öz README faylındadır: [Backend/README.md](Backend/README.md),
@@ -29,7 +30,7 @@ Hər hissənin ətraflı təsviri öz README faylındadır: [Backend/README.md](
 
 ## Lokal işə salma
 
-Lazım olanlar: [.NET 8 SDK](https://dotnet.microsoft.com/download), [Node.js 22](https://nodejs.org/),
+Lazım olanlar: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js 22](https://nodejs.org/),
 PostgreSQL 16+ ([quraşdırma](https://www.postgresql.org/download/) və ya Docker).
 
 **0. PostgreSQL** - ən asan yol Docker-dir (bir dəfə):

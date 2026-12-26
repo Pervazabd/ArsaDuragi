@@ -1,10 +1,10 @@
 # ArsaDuragi Backend
 
-Torpaq və əmlak alqı-satqı platforması **ArsaDuragi** üçün ASP.NET Core Web API (.NET 8), Clean Architecture.
+Torpaq və əmlak alqı-satqı platforması **ArsaDuragi** üçün ASP.NET Core Web API (.NET 10), Clean Architecture.
 
 ## 1. Texnologiyalar
 
-ASP.NET Core 8 · EF Core 8 + PostgreSQL (Npgsql) · ASP.NET Core Identity · JWT + Refresh Token · AutoMapper 13 · FluentValidation 11 · Swagger · xUnit + Moq.
+ASP.NET Core 10 · EF Core 10 + PostgreSQL (Npgsql) · ASP.NET Core Identity · JWT + Refresh Token · AutoMapper 13 · FluentValidation 11 · Swagger · xUnit + Moq.
 
 Şəkillər lokal diskdə saxlanılır (`wwwroot/uploads/properties/`).
 
@@ -55,7 +55,7 @@ Backend/
 
 ## 4. Quraşdırma və işə salma
 
-.NET 8 SDK və PostgreSQL 16+ tələb olunur (Docker ilə işə salmaq üçün kök README-yə baxın). Əmrləri `Backend/` qovluğunda işlədin.
+.NET 10 SDK və PostgreSQL 16+ tələb olunur (Docker ilə işə salmaq üçün kök README-yə baxın). Əmrləri `Backend/` qovluğunda işlədin.
 
 ```bash
 dotnet user-secrets set "Jwt:Secret" "<ən-azı-32-simvolluq-təsadüfi-açar>" --project ArsaDuragi.API
